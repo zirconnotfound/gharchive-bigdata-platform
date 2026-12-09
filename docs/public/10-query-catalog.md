@@ -7,8 +7,9 @@
 | Engine | Trino 484: 1 coordinator and 2 workers, one pod per compute node |
 | Catalog | `lake`, Iceberg connector with the JDBC catalog on PostgreSQL (the catalog written by Spark) |
 | Storage access | native S3 client against the S3 gateway, path-style |
-| Coordinator memory | container limit 1.75 GiB |
-| Worker memory | container limit 2.75 GiB, JVM heap 65 % of the limit |
+| Coordinator memory | container limit 2 GiB |
+| Worker memory | container limit 3.25 GiB, JVM heap 55% of the limit |
+| Worker concurrency | 8 task worker threads per worker |
 | Query memory | 1,200 MB per node, 2,400 MB per query |
 | Endpoint | `http://localhost:8080` on the host (NodePort 30880) |
 
@@ -38,36 +39,38 @@ For each query one warm-up run is discarded, then 3 runs are measured. Latency i
 
 ## 4. Results
 
+These results use the Trino configuration in section 1. The rerun returned the same fingerprint as the earlier measurement for each query.
+
 | Query | Median (s) | Range (s) | Rows read | Data read (MB) | Peak memory (MB) | Result rows |
-|---|---|---|---|---|---|---|
-| Q1 | 0.47 | 0.47 – 0.48 | 85,280,352 | 5.0 | 4 | 1,381 |
-| Q2 | 8.38 | 7.65 – 9.29 | 24,540,000 | 382.7 | 1,458 | 100 |
-| Q3 | 1.50 | 1.32 – 1.52 | 18,680,000 | 401.2 | 179 | 848 |
-| Q4 | 2.33 | 1.96 – 2.49 | 14,286,399 | 373.3 | 326 | 14 |
-| S1 | 1.79 | 1.69 – 1.89 | 53,898,419 | 345.9 | 353 | 14 |
-| S2 | 14.22 | 13.54 – 20.83 | 170,560,704 | 743.1 | 1,635 | 3 |
-| S2-approx | 3.32 | 3.06 – 3.69 | 85,280,352 | 571.4 | 690 | 3 |
-| A1 | 11.22 | 3.29 – 12.93 | 82,005,967 | 1,062.9 | 1,500 | 259 |
-| A1-gold | 3.72 | 3.72 – 3.86 | 39,830,352 | 428.4 | 1,170 | 259 |
-| Q1-gold | 0.15 | 0.14 – 0.15 | 14,629 | 0.1 | 0 | 1,381 |
-| Q2-gold | 0.11 | 0.11 – 0.17 | 40,000 | 1.6 | 0 | 100 |
-| D1 | 0.10 | 0.09 – 0.10 | 92 | 0.7 | 0 | 92 |
-| D2 | 0.22 | 0.21 – 0.26 | 5,627 | 0.2 | 0 | 50 |
+|---|---:|---:|---:|---:|---:|---:|
+| Q1 | 0.93 | 0.93–1.13 | 85,280,352 | 5.0 | 6 | 1,381 |
+| Q2 | 9.63 | 8.25–10.63 | 24,540,000 | 382.7 | 1,329 | 100 |
+| Q3 | 1.91 | 1.80–3.17 | 18,680,000 | 401.2 | 41 | 848 |
+| Q4 | 3.30 | 2.69–3.52 | 14,286,399 | 373.3 | 265 | 14 |
+| S1 | 2.23 | 2.02–2.29 | 53,898,419 | 345.9 | 106 | 14 |
+| S2 | 11.35 | 10.27–12.54 | 170,560,704 | 743.1 | 1,109 | 3 |
+| S2-approx | 3.21 | 2.90–3.29 | 85,280,352 | 571.4 | 158 | 3 |
+| A1 | 5.62 | 5.32–5.99 | 60,555,172 | 1,005.2 | 418 | 259 |
+| A1-gold | 3.81 | 3.57–4.12 | 39,830,352 | 428.4 | 523 | 259 |
+| Q1-gold | 0.13 | 0.13–0.13 | 14,629 | 0.1 | 1 | 1,381 |
+| Q2-gold | 0.14 | 0.11–0.14 | 40,000 | 1.6 | 0 | 100 |
+| D1 | 0.12 | 0.12–0.13 | 92 | 0.7 | 0 | 92 |
+| D2 | 0.24 | 0.22–0.26 | 5,628 | 0.2 | 0 | 50 |
 
 ### 4.1 Silver tables compared with gold tables
 
-| Pair | Silver (s) | Gold (s) | Speed-up | Silver MB read | Gold MB read | Result check |
-|---|---|---|---|---|---|---|
-| Q1 / Q1-gold | 0.47 | 0.15 | 3.2× | 5.0 | 0.1 | identical result |
-| A1 / A1-gold | 11.22 | 3.72 | 3.0× | 1,062.9 | 428.4 | identical result |
-| Q2 / Q2-gold | 8.38 | 0.11 | 78× | 382.7 | 1.6 | same 100 repositories and contributor counts |
+| Pair | Silver (s) | Gold (s) | Speedup | Silver MB read | Gold MB read | Result check |
+|---|---:|---:|---:|---:|---:|---|
+| Q1 / Q1-gold | 0.93 | 0.13 | 7.1× | 5.0 | 0.1 | identical result |
+| A1 / A1-gold | 5.62 | 3.81 | 1.5× | 1,005.2 | 428.4 | identical result |
+| Q2 / Q2-gold | 9.63 | 0.14 | 71.4× | 382.7 | 1.6 | same 100 repositories and contributor counts |
 
 ### 4.2 Observations from scan statistics
 
-- **Column pruning.** Q1 covers all 85,280,352 rows and reads 5.0 MB, because only two columns are referenced.
-- **Partition and file-statistics pruning.** Q2 restricts the month and reads 24.5 million of 85.3 million rows. Q3 filters one `repo_id` without a time predicate and reads 18.7 million rows: files are sorted by `event_type, repo_id`, so minimum and maximum statistics exclude most row groups.
-- **Approximate distinct counts.** S2-approx completes in 3.32 s against 14.22 s for the exact form S2.
-- **Variance.** A1 shows the widest range among the queries; its median is reported with the range.
+- Q1 reads 5.0 MB while covering the event table through column pruning.
+- Trino reads 382.7 MB for the August contributor ranking and 401.2 MB for the repository filter.
+- S2-approx completes in 3.21 s. The exact form S2 takes 11.35 s.
+- Q2 has the widest wall-time range in this measurement series.
 
 ## 5. Memory-bounded query design
 
@@ -78,7 +81,7 @@ With a per-node query memory of 1,200 MB, two forms exceed the limit and fail:
 | Two `count(DISTINCT …)` on `actor_id` and `repo_id` in one aggregation over 85 million rows | hash aggregation | one two-level aggregation per key, joined on the grouping column (S2) |
 | Aggregation of every (repository, week) pair before ranking (about 20 million groups) | hash aggregation | rank repositories from star events first, then aggregate only the 20 selected (A1); or read `gold.repo_weekly_growth` (A1-gold) |
 
-The worker JVM heap is set to 65 % of the container limit. At 80 %, memory used outside the heap by the storage client and compiled code exceeds the container limit and the operating system terminates the worker.
+The worker JVM heap is set to 55% of the container limit. At 80 %, memory used outside the heap by the storage client and compiled code exceeds the container limit and the operating system terminates the worker.
 
 ## 6. SQL text
 

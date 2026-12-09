@@ -215,12 +215,13 @@ def day_paths(d0: date, d1: date) -> list[str]:
     return out
 
 
-def run_batch(spark, d0: date, d1: date, namespace: str = "silver") -> dict:
+def run_batch(spark, d0: date, d1: date, namespace: str = "silver", *,
+              cache_level: StorageLevel = StorageLevel.MEMORY_AND_DISK) -> dict:
     t: dict = {}
     paths = day_paths(d0, d1)
     raw = (spark.read.schema(EVENT).option("mode", "PERMISSIVE")
            .option("columnNameOfCorruptRecord", "_corrupt_record").json(paths))
-    flat = flatten(raw).persist(StorageLevel.MEMORY_AND_DISK)
+    flat = flatten(raw).persist(cache_level)
     with timed("parse_s", t):
         stats = flat.agg(F.count("*").alias("raw_rows"), F.sum(F.col("is_corrupt").cast("int")).alias("corrupt"),
                          F.countDistinct("event_id").alias("distinct_ids"),
@@ -230,7 +231,7 @@ def run_batch(spark, d0: date, d1: date, namespace: str = "silver") -> dict:
                          F.countDistinct("src_file").alias("files")).first()
     clean = (flat.where(~F.col("is_corrupt") & F.col("event_id").isNotNull() & F.col("created_at").isNotNull())
              .dropDuplicates(["event_id"]))
-    clean = clean.persist(StorageLevel.MEMORY_AND_DISK)
+    clean = clean.persist(cache_level)
     with timed("dedup_s", t):
         by_type = {r["event_type"]: r["count"] for r in clean.groupBy("event_type").count().collect()}
     flat.unpersist()

@@ -203,6 +203,8 @@ make bench             # 1 coordinator + 2 workers, then the query catalog (resu
 kubectl -n serving exec deploy/trino-coordinator -- trino --execute "select node_id, state from system.runtime.nodes"
 ```
 
+Set `BENCH_OUT` to a new JSON Lines file and `BENCH_LABEL` to a run label to record another series separately.
+
 Expected result: 3 active nodes; `select sum(events) from lake.gold.daily_activity` returns 85,280,352 on the full dataset; all catalog queries complete.
 
 ## 10. Dashboards
@@ -247,7 +249,25 @@ Every step is idempotent. On an existing deployment, stored archives are not dow
 
 After the run the silver table and the gold daily totals both hold 85,280,352 events, and eight catalog queries (Q1, Q3, Q4, S1, Q1-gold, Q2-gold, D1, D2) return results identical to those obtained before it. On a machine without data, the same command additionally pulls the base images and downloads the archives of the range.
 
-## 12. Stop and restart
+## 12. Reproduce the W10 scale-out measurements
+
+Use the full July–September dataset and the WSL resources in section 1. Each configuration runs one warm-up and three measured repetitions. Successful configuration and round pairs already present in the run log are skipped.
+
+```bash
+make serving-down
+docker build -t bdsp/spark:0.11 -f images/spark/Dockerfile .
+bash scripts/import-image.sh bdsp/spark:0.11
+python3 -u scripts/exp_spark.py e4-parse-rerun e4-wagg-rerun
+```
+
+W-PARSE uses `DISK_ONLY` cache for all three executor counts in this series. The Spark run log is `experiments/w10/spark_runs.jsonl`. The following command renders the figures from the complete Spark and Trino W10 run logs.
+
+```bash
+docker run --rm --mount "type=bind,src=$(pwd -P),dst=/work" -w /work python:3.12-slim \
+  sh -c 'pip install --no-cache-dir matplotlib==3.10.7 && python scripts/plot_w10.py'
+```
+
+## 13. Stop and restart
 
 ```bash
 make stop                           # stop the cluster; all data is kept

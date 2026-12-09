@@ -29,6 +29,7 @@ import json
 import time
 from datetime import date, timedelta
 
+from pyspark import StorageLevel
 from pyspark.sql import DataFrame, SparkSession, Window, functions as F
 
 from bdsp import metrics
@@ -165,13 +166,15 @@ def run_query(spark, a) -> dict:
 
 def run_parse(spark, a) -> dict:
     d, end = date.fromisoformat(a.start), date.fromisoformat(a.end)
+    cache_level = StorageLevel.DISK_ONLY if a.parse_cache == "disk" else StorageLevel.MEMORY_AND_DISK
     batches = []
     while d <= end:
         e = min(d + timedelta(days=a.batch_days - 1), end)
-        batches.append(run_batch(spark, d, e, PARSE_NS))
+        batches.append(run_batch(spark, d, e, PARSE_NS, cache_level=cache_level))
         d = e + timedelta(days=1)
     return {"files": sum(b["files"] for b in batches), "raw_rows": sum(b["raw_rows"] for b in batches),
             "result_rows": sum(b["curated"] for b in batches), "batches": len(batches),
+            "parse_cache": a.parse_cache,
             "phase_s": {k: round(sum(b[k] for b in batches), 1) for k in batches[0] if k.endswith("_s")}}
 
 
@@ -234,6 +237,7 @@ def main() -> None:
     ap.add_argument("--start", default="")
     ap.add_argument("--end", default="")
     ap.add_argument("--batch-days", type=int, default=4)
+    ap.add_argument("--parse-cache", choices=["memory-and-disk", "disk"], default="memory-and-disk")
     ap.add_argument("--layout", choices=list(LAYOUTS))
     ap.add_argument("--executors", type=int, required=True)
     a = ap.parse_args()

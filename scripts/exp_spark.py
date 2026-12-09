@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Run Spark experiment matrices (W10), one SparkApplication per measured run (standard library only).
 
-Usage: exp_spark.py SUITE [SUITE ...] [--dry-run]     suites: pilot e1 e2-wagg e2-parse e3-write e3-wagg e4-wagg e4-parse
+Usage: exp_spark.py SUITE [SUITE ...] [--dry-run]
+Suites: pilot pilot-parse-x1 e1 e2-wagg e2-parse e3-write e3-wagg e4-wagg e4-parse
+        e4-wagg-rerun e4-parse-rerun
 
 Rounds are interleaved: round 0 (warm-up, when the suite has one) over all configurations, then rounds 1..3.
 A run already recorded as ok in experiments/w10/spark_runs.jsonl is skipped, so the script can be restarted.
@@ -28,12 +30,15 @@ MIN_FREE_GB = {"/mnt/d": 10, "/mnt/c": 8}
 MAX_SAMPLE_GAP_S = 60  # samples are about 5 s apart
 ATTEMPTS_IF_SUSPENDED = 3
 EXP = "s3a://gh-lake/exp"
+E4_RERUN_IMAGE = "bdsp/spark:0.11"
 SUBSETS = {"S10": ("2025-07-01", "2025-07-11"), "S50": ("2025-07-01", "2025-08-23"),
            "SFULL": ("2025-07-01", "2025-09-30")}
 
 
-def cfg(config: str, workload: str, executors: int = 3, shuffle: int = 128, **args) -> dict:
-    return {"config": config, "workload": workload, "executors": executors, "shuffle": shuffle, "args": args}
+def cfg(config: str, workload: str, executors: int = 3, shuffle: int = 128, *,
+        image: str = "bdsp/spark:0.10", **args) -> dict:
+    return {"config": config, "workload": workload, "executors": executors, "shuffle": shuffle,
+            "image": image, "args": args}
 
 
 def week_sources() -> dict[str, dict]:
@@ -53,24 +58,35 @@ def week_sources() -> dict[str, dict]:
 
 def suites() -> dict[str, dict]:
     e1 = [cfg(f"E1/{w}/{name}", w, shuffle=48, **src) for w in ("q1", "q2", "q4") for name, src in week_sources().items()]
-    wagg = lambda exp, name, ex, source="silver", sub="SFULL": cfg(  # noqa: E731
-        f"{exp}/wagg/{name}", "wagg", ex, source=source, start=SUBSETS[sub][0], end=SUBSETS[sub][1])
+    e4_parse_args = {"start": "2025-07-07", "end": "2025-07-14", "batch_days": 2}
+
+    def wagg(exp, name, ex, source="silver", sub="SFULL", **options):
+        start, end = SUBSETS[sub]
+        return cfg(f"{exp}/wagg/{name}", "wagg", ex, source=source, start=start, end=end, **options)
+
     return {
         "pilot": {"rounds": [1], "runs": [cfg("pilot/parse-4d-x3", "parse", 3, 48, start="2025-07-07", end="2025-07-10",
                                               batch_days=2)]},
+        "pilot-parse-x1": {"rounds": [1], "runs": [
+            cfg("pilot/parse-8d-x1-disk", "parse", 1, 48, image=E4_RERUN_IMAGE,
+                parse_cache="disk", **e4_parse_args)]},
         "e1": {"rounds": [0, 1, 2, 3], "runs": e1},
         # SFULL at 3 executors is shared by E2 and E4 (same configuration id).
         "e2-wagg": {"rounds": [0, 1, 2, 3], "runs": [wagg("E2", "S10-x3", 3, sub="S10"),
                                                      wagg("E2", "S50-x3", 3, sub="S50"), wagg("E2", "SFULL-x3", 3)]},
         "e4-wagg": {"rounds": [0, 1, 2, 3], "runs": [wagg("E4", "SFULL-x1", 1), wagg("E4", "SFULL-x2", 2),
                                                      wagg("E2", "SFULL-x3", 3)]},
+        "e4-wagg-rerun": {"rounds": [0, 1, 2, 3], "runs": [
+            wagg("E4", f"SFULL-x{n}-rerun", n, image=E4_RERUN_IMAGE) for n in (1, 2, 3)]},
         # W-PARSE runs are long: no separate warm-up round (each application reads the archives from the raw tier).
         "e2-parse": {"rounds": [1, 2, 3], "runs": [
             cfg(f"E2/parse/{k}-x3", "parse", 3, 48, start=v[0], end=v[1], batch_days=2)
             for k, v in SUBSETS.items()]},
         "e4-parse": {"rounds": [0, 1, 2, 3], "runs": [
-            cfg(f"E4/parse/8d-x{n}", "parse", n, 48, start="2025-07-07", end="2025-07-14", batch_days=2)
-            for n in (1, 2, 3)]},
+            cfg(f"E4/parse/8d-x{n}", "parse", n, 48, **e4_parse_args) for n in (1, 2, 3)]},
+        "e4-parse-rerun": {"rounds": [0, 1, 2, 3], "runs": [
+            cfg(f"E4/parse/8d-x{n}-disk", "parse", n, 48, image=E4_RERUN_IMAGE,
+                parse_cache="disk", **e4_parse_args) for n in (1, 2, 3)]},
         "e3-write": {"rounds": [1, 2, 3], "runs": [
             cfg(f"E3/write/{x}", "write", 3, 128, layout=x) for x in ("L1", "L2", "L3", "L1F")]},
         "e3-wagg": {"rounds": [0, 1, 2, 3], "runs": [
@@ -156,7 +172,8 @@ def submit(c: dict) -> tuple[str, dict | None, str]:
     for k, v in c["args"].items():
         args += [f"--{k.replace('_', '-')}", str(v)]
     manifest = (ROOT / "spark/apps/exp-bench.template.yaml").read_text()
-    manifest = (manifest.replace("@ARGS@", json.dumps(args)).replace("@EXECUTORS@", str(c["executors"]))
+    manifest = (manifest.replace("@IMAGE@", c["image"]).replace("@ARGS@", json.dumps(args))
+                .replace("@EXECUTORS@", str(c["executors"]))
                 .replace("@SHUFFLE@", str(c["shuffle"])))
     sh("kubectl", "-n", "spark", "delete", "sparkapplication", "exp-bench", "--ignore-not-found")
     sh("kubectl", "-n", "spark", "wait", "--for=delete", "pod/exp-bench-driver", "--timeout=180s", check=False)

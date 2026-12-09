@@ -4,6 +4,8 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 START ?= 2025-07-01
 END ?= 2025-09-30
 DEMO_END ?= 2025-07-14
+BENCH_OUT ?= experiments/w8/trino_bench.jsonl
+BENCH_LABEL ?= baseline
 
 .PHONY: help demo cluster storage spark history experiments serving-down ingest silver check-silver gold check-gold serve bench dashboard-check stop
 
@@ -43,7 +45,7 @@ serve:
 bench:
 	kubectl -n serving scale deploy/superset --replicas=0 || true
 	TRINO_WORKERS=2 bash scripts/trino-up.sh
-	python3 scripts/trino_bench.py --runs 3
+	python3 scripts/trino_bench.py --runs 3 --out "$(BENCH_OUT)" --label "$(BENCH_LABEL)"
 dashboard-check:
 	bash scripts/dashboard-check.sh
 stop:
