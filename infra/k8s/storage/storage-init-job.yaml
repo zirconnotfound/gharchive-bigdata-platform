@@ -1,0 +1,31 @@
+# One-off (idempotent) storage initialisation:
+#  1. filer location rules: everything on disk "ssd" (lake tier) except /buckets/gh-raw/ on "hdd" (raw tier)
+#  2. buckets: gh-raw with Object Lock (GOVERNANCE default retention), gh-lake, spark-logs
+apiVersion: batch/v1
+kind: Job
+metadata: {name: storage-init, namespace: storage}
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector: {role: stateful}
+      initContainers:
+        - name: placement-rules
+          image: chrislusf/seaweedfs:4.53
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              M=seaweedfs-master.storage.svc.cluster.local:9333
+              F=seaweedfs-filer.storage.svc.cluster.local:8888
+              printf 'fs.configure -locationPrefix=/ -disk=ssd -apply\n' | weed shell -master=$M -filer=$F
+              printf 'fs.configure -locationPrefix=/buckets/gh-raw/ -disk=hdd -apply\n' | weed shell -master=$M -filer=$F
+              printf 'fs.configure\n' | weed shell -master=$M -filer=$F
+      containers:
+        - name: buckets
+          image: bdsp/ingest:0.2
+          imagePullPolicy: Never
+          args: ["init-storage"]
+          envFrom: [{secretRef: {name: s3-admin}}]

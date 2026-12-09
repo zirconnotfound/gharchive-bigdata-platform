@@ -1,0 +1,6 @@
+data/
+external_docs/
+docs/
+explore/
+**/__pycache__
+.git

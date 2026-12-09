@@ -1,0 +1,29 @@
+apiVersion: sparkoperator.k8s.io/v1beta2
+kind: SparkApplication
+metadata:
+  name: smoke-test
+  namespace: spark
+spec:
+  type: Python
+  mode: cluster
+  image: bdsp/spark:0.10
+  imagePullPolicy: Never
+  mainApplicationFile: local:///opt/bdsp/jobs/smoke_test.py
+  sparkVersion: "3.5.9"
+  restartPolicy: {type: Never}
+  timeToLiveSeconds: 3600
+  driver:
+    cores: 1
+    memory: 1g
+    serviceAccount: spark
+    nodeSelector: {role: compute}
+    envFrom: [{secretRef: {name: s3-spark}}, {secretRef: {name: iceberg-db}}]
+    env: [{name: AWS_REGION, value: us-east-1}]
+  executor:
+    instances: 2
+    cores: 2
+    memory: 1g
+    memoryOverhead: 512m
+    nodeSelector: {role: compute}
+    envFrom: [{secretRef: {name: s3-spark}}, {secretRef: {name: iceberg-db}}]
+    env: [{name: AWS_REGION, value: us-east-1}]

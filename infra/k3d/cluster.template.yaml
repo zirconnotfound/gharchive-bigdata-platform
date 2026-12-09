@@ -1,0 +1,46 @@
+# k3d cluster definition. `scripts/cluster-up.sh` renders ${RAW_STORE_DIR} to an absolute host path.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: bdsp
+servers: 1
+agents: 3
+image: rancher/k3s:v1.35.10-k3s1
+# Fixed subnet: k3d assigns static node IPs, so nodes keep their IP after a Docker/VM restart (D-023).
+subnet: "172.28.0.0/16"
+volumes:
+  # Raw tier: SeaweedFS volume-raw data directory on host NTFS (decision D-019).
+  - volume: "${RAW_STORE_DIR}:/mnt/raw-store"
+    nodeFilters:
+      - server:0
+ports:
+  # NodePorts exposed on the host through the k3d load balancer.
+  - port: 8333:30833     # S3 gateway (SeaweedFS filer)
+    nodeFilters: [loadbalancer]
+  - port: 8080:30880     # Trino
+    nodeFilters: [loadbalancer]
+  - port: 8088:30888     # Superset
+    nodeFilters: [loadbalancer]
+  - port: 18080:30180    # Spark History Server
+    nodeFilters: [loadbalancer]
+options:
+  k3d:
+    wait: true
+    timeout: "300s"
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik
+        nodeFilters: [server:*]
+      - arg: --disable=servicelb
+        nodeFilters: [server:*]
+      # NetworkPolicy is not used; its controller fails when a node IP changes (D-023).
+      - arg: --disable-network-policy
+        nodeFilters: [server:*]
+    nodeLabels:
+      - label: role=stateful
+        nodeFilters: [server:0]
+      - label: role=compute
+        nodeFilters: [agent:*]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

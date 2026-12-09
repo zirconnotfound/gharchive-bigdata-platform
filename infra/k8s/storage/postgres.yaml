@@ -1,0 +1,67 @@
+# PostgreSQL: Iceberg JDBC catalog (db iceberg), ingestion manifest (db ops), Superset metadata (db superset).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: storage
+data:
+  10-databases.sh: |
+    #!/bin/sh
+    set -e
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<SQL
+    CREATE USER iceberg WITH PASSWORD '${ICEBERG_PASSWORD}';
+    CREATE DATABASE iceberg OWNER iceberg;
+    CREATE USER ops WITH PASSWORD '${OPS_PASSWORD}';
+    CREATE DATABASE ops OWNER ops;
+    CREATE USER superset WITH PASSWORD '${SUPERSET_PASSWORD}';
+    CREATE DATABASE superset OWNER superset;
+    SQL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: storage
+spec:
+  selector: {app: postgres}
+  ports: [{name: pg, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: storage
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      nodeSelector: {role: stateful}
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          envFrom: [{secretRef: {name: postgres}}]
+          env:
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports: [{containerPort: 5432}]
+          args: ["-c", "max_connections=200", "-c", "shared_buffers=128MB"]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "postgres"]}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - name: init
+          configMap: {name: postgres-init, defaultMode: 0755}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: {requests: {storage: 5Gi}}

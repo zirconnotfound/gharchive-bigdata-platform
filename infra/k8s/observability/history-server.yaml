@@ -1,0 +1,49 @@
+# Spark History Server: reads the event logs in s3a://spark-logs/events. Host access: http://localhost:18080.
+# Scaled to zero while experiments are measured.
+apiVersion: v1
+kind: Service
+metadata: {name: spark-history, namespace: spark}
+spec:
+  type: NodePort
+  selector: {app: spark-history}
+  ports:
+    - {name: ui, port: 18080, targetPort: 18080, nodePort: 30180}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: spark-history, namespace: spark}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: spark-history}}
+  template:
+    metadata: {labels: {app: spark-history}}
+    spec:
+      nodeSelector: {role: compute}
+      enableServiceLinks: false
+      containers:
+        - name: history
+          image: bdsp/spark:0.10
+          imagePullPolicy: Never
+          command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.history.HistoryServer"]
+          envFrom: [{secretRef: {name: s3-spark}}]
+          env:
+            - {name: SPARK_DAEMON_MEMORY, value: 768m}
+            - name: SPARK_HISTORY_OPTS
+              value: >-
+                -Dspark.history.fs.logDirectory=s3a://spark-logs/events
+                -Dspark.history.fs.update.interval=30s
+                -Dspark.history.retainedApplications=10
+                -Dspark.hadoop.fs.s3a.endpoint=http://s3.storage.svc.cluster.local:8333
+                -Dspark.hadoop.fs.s3a.path.style.access=true
+                -Dspark.hadoop.fs.s3a.connection.ssl.enabled=false
+                -Dspark.hadoop.fs.s3a.aws.credentials.provider=com.amazonaws.auth.EnvironmentVariableCredentialsProvider
+                -Dspark.hadoop.fs.s3a.change.detection.mode=none
+          ports: [{containerPort: 18080}]
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 1200Mi}
+          readinessProbe:
+            httpGet: {path: "/api/v1/applications?limit=1", port: 18080}
+            periodSeconds: 10
+            failureThreshold: 30

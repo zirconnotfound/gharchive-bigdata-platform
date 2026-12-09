@@ -1,0 +1,157 @@
+# Trino: 1 coordinator + 2 workers, one pod per compute node. Catalog "lake" = the Iceberg JDBC catalog used by Spark.
+# config.properties, jvm.config (heap = 55 % of the container limit) and the catalog directory are mounted.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: trino-config, namespace: serving}
+data:
+  jvm.config: |
+    -server
+    -agentpath:/usr/lib/trino/bin/libjvmkill.so
+    # Image default is 80 %; S3 buffers and code cache then exceed the container limit (OOMKilled). Off-heap memory
+    # needs about 1.5 GiB on the workers during full-table aggregations.
+    -XX:InitialRAMPercentage=40
+    -XX:MaxRAMPercentage=55
+    -XX:G1HeapRegionSize=32M
+    -XX:+ExplicitGCInvokesConcurrent
+    -XX:+ExitOnOutOfMemoryError
+    -XX:-OmitStackTraceInFastThrow
+    -XX:ReservedCodeCacheSize=256M
+    -XX:PerMethodRecompilationCutoff=10000
+    -XX:PerBytecodeRecompilationCutoff=10000
+    -Djdk.attach.allowAttachSelf=true
+    -Djdk.nio.maxCachedBufferSize=2000000
+  coordinator.properties: |
+    coordinator=true
+    node-scheduler.include-coordinator=false
+    http-server.http.port=8080
+    discovery.uri=http://localhost:8080
+    query.max-memory=2400MB
+  worker.properties: |
+    coordinator=false
+    http-server.http.port=8080
+    discovery.uri=http://trino:8080
+    query.max-memory=2400MB
+    # Default per-node limit (30 % of heap, ~550 MB) is too small for scans of the 85 M-row tables.
+    query.max-memory-per-node=1200MB
+    memory.heap-headroom-per-node=500MB
+    task.concurrency=4
+    # Default is twice the 12 host cores in each of the two workers; every running split buffers Parquet pages.
+    task.max-worker-threads=8
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: trino-catalog, namespace: serving}
+data:
+  lake.properties: |
+    connector.name=iceberg
+    iceberg.catalog.type=jdbc
+    iceberg.jdbc-catalog.catalog-name=lake
+    iceberg.jdbc-catalog.driver-class=org.postgresql.Driver
+    iceberg.jdbc-catalog.connection-url=jdbc:postgresql://postgres.storage.svc.cluster.local:5432/iceberg
+    iceberg.jdbc-catalog.connection-user=iceberg
+    iceberg.jdbc-catalog.connection-password=${ENV:ICEBERG_PASSWORD}
+    iceberg.jdbc-catalog.default-warehouse-dir=s3://gh-lake/warehouse
+    fs.s3.enabled=true
+    s3.endpoint=http://s3.storage.svc.cluster.local:8333
+    s3.region=us-east-1
+    s3.path-style-access=true
+    s3.aws-access-key=${ENV:AWS_ACCESS_KEY_ID}
+    s3.aws-secret-key=${ENV:AWS_SECRET_ACCESS_KEY}
+  # Experiments only (E1): plain Parquet directories, registered as external tables in a file metastore.
+  files.properties: |
+    connector.name=hive
+    hive.metastore=file
+    hive.metastore.catalog.dir=s3://gh-lake/exp/hive-metastore
+    hive.timestamp-precision=MICROSECONDS
+    fs.s3.enabled=true
+    s3.endpoint=http://s3.storage.svc.cluster.local:8333
+    s3.region=us-east-1
+    s3.path-style-access=true
+    s3.aws-access-key=${ENV:AWS_ACCESS_KEY_ID}
+    s3.aws-secret-key=${ENV:AWS_SECRET_ACCESS_KEY}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: trino, namespace: serving}
+spec:
+  selector: {app: trino, component: coordinator}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: trino-external, namespace: serving}
+spec:
+  type: NodePort
+  selector: {app: trino, component: coordinator}
+  ports: [{port: 8080, targetPort: 8080, nodePort: 30880}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: trino-coordinator, namespace: serving}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: trino, component: coordinator}}
+  template:
+    metadata: {labels: {app: trino, component: coordinator}}
+    spec:
+      nodeSelector: {role: compute}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector: {matchLabels: {app: trino}}
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: trino
+          image: trinodb/trino:484
+          imagePullPolicy: Never
+          envFrom: [{secretRef: {name: s3-trino}}, {secretRef: {name: iceberg-db}}]
+          ports: [{containerPort: 8080}]
+          resources:
+            requests: {cpu: 500m, memory: 1536Mi}
+            limits: {memory: 2048Mi}
+          readinessProbe:
+            httpGet: {path: /v1/info, port: 8080}
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          volumeMounts:
+            - {name: config, mountPath: /etc/trino/config.properties, subPath: coordinator.properties}
+            - {name: config, mountPath: /etc/trino/jvm.config, subPath: jvm.config}
+            - {name: catalog, mountPath: /etc/trino/catalog}
+      volumes:
+        - {name: config, configMap: {name: trino-config}}
+        - {name: catalog, configMap: {name: trino-catalog}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: trino-worker, namespace: serving}
+spec:
+  replicas: 2
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: trino, component: worker}}
+  template:
+    metadata: {labels: {app: trino, component: worker}}
+    spec:
+      nodeSelector: {role: compute}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector: {matchLabels: {app: trino}}
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: trino
+          image: trinodb/trino:484
+          imagePullPolicy: Never
+          envFrom: [{secretRef: {name: s3-trino}}, {secretRef: {name: iceberg-db}}]
+          ports: [{containerPort: 8080}]
+          resources:
+            requests: {cpu: "1", memory: 2304Mi}
+            limits: {memory: 3328Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/trino/config.properties, subPath: worker.properties}
+            - {name: config, mountPath: /etc/trino/jvm.config, subPath: jvm.config}
+            - {name: catalog, mountPath: /etc/trino/catalog}
+      volumes:
+        - {name: config, configMap: {name: trino-config}}
+        - {name: catalog, configMap: {name: trino-catalog}}

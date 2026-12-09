@@ -1,0 +1,55 @@
+# Ingestion = two Jobs:
+#  ingest-plan  : registers the sampled hours in the manifest (idempotent, ON CONFLICT DO NOTHING)
+#  ingest-work  : work-queue Job; each pod claims manifest rows (FOR UPDATE SKIP LOCKED + lease) until empty.
+# Re-running either Job is safe: stored archives are detected by HEAD + sha256 metadata and skipped.
+# Plan parameters (decision D-003/D-004/D-012): 2025-07-01..2025-09-30, 6 hours/day.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ingest-config, namespace: ingest, labels: {stage: plan}}
+data:
+  PLAN_START: "2025-07-01"
+  PLAN_END: "2025-09-30"
+  PLAN_PER_DAY: "6"
+  S3_ENDPOINT: http://s3.storage.svc.cluster.local:8333
+  OPS_DB_HOST: postgres.storage.svc.cluster.local
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: ingest-plan, namespace: ingest, labels: {stage: plan}}
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: plan
+          image: bdsp/ingest:0.2
+          imagePullPolicy: Never
+          envFrom: [{configMapRef: {name: ingest-config}}, {secretRef: {name: ops-db}}]
+          command: ["sh", "-c", "python -m gharchive_ingest plan --start $PLAN_START --end $PLAN_END --per-day $PLAN_PER_DAY && python -m gharchive_ingest status"]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: ingest-work, namespace: ingest, labels: {stage: work}}
+spec:
+  parallelism: 16         # concurrent downloads (measured 0.5-0.9 MB/s per connection from the source)
+  backoffLimit: 20
+  template:
+    metadata: {labels: {app: ingest-work}}
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector: {role: compute}
+      containers:
+        - name: work
+          image: bdsp/ingest:0.2
+          imagePullPolicy: Never
+          args: ["work", "--lease-seconds", "900"]
+          envFrom: [{configMapRef: {name: ingest-config}}, {secretRef: {name: ops-db}}, {secretRef: {name: s3-ingest}}]
+          env: [{name: WORK_DIR, value: /work}]
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          volumeMounts: [{name: work, mountPath: /work}]
+      volumes:
+        - name: work
+          emptyDir: {sizeLimit: 1Gi}

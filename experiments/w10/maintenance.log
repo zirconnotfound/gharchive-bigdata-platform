@@ -1,0 +1,4 @@
+BDSP_RESULT {"job": "maintenance", "action": "compact", "table": "exp.events_l1f", "seconds": 139.5, "files_before": 2208, "files_after": 92, "bytes_before": 3973830147, "bytes_after": 3473583906, "rewritten_data_files_count": 2208, "added_data_files_count": 92, "rewritten_bytes_count": 3973830147, "failed_data_files_count": 0, "removed_delete_files_count": 0}
+maintenance: COMPLETED after 172 s
+BDSP_RESULT {"job": "maintenance", "action": "compact", "table": "exp.events_l2", "seconds": 0.5, "files_before": 1381, "files_after": 1381, "bytes_before": 2439226092, "bytes_after": 2439226092, "rewritten_data_files_count": 0, "added_data_files_count": 0, "rewritten_bytes_count": 0, "failed_data_files_count": 0, "removed_delete_files_count": 0}
+maintenance: COMPLETED after 31 s
