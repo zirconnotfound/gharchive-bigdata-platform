@@ -2,4 +2,21 @@ data/
 __pycache__/
 *.pyc
 .venv/
-explore/output/*.parquet
+
+# Local documentation and agent instructions
+/docs/*
+!/docs/public/
+/external_docs/
+/CLAUDE.md
+
+# Local environment and generated artifacts
+/scripts/windows/
+/explore/output/
+/experiments/*
+!/experiments/w10/
+/experiments/w10/*
+
+# Recorded inputs for the W10 figures and Trino reference benchmark
+!/experiments/w10/maintenance.log
+!/experiments/w10/spark_runs.jsonl
+!/experiments/w10/trino_runs.jsonl

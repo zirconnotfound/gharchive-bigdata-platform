@@ -23,5 +23,7 @@ make help          # individual steps
 | `trino/` | query catalog |
 | `superset/` | dashboard definitions and export |
 | `scripts/` | deployment, run and verification scripts |
-| `experiments/` | raw results |
+| `experiments/w10/` | recorded inputs for the W10 figures and the Trino reference benchmark |
 | `docs/public/` | project documents |
+
+Experiment and profiling scripts write additional results locally under `experiments/` and `explore/output/`.
