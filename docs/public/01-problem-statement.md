@@ -31,11 +31,11 @@ How can a scalable data platform characterise the evolution of the open-source e
 | Sampling | 6 hours per day, evenly spaced every 4 hours; the starting offset rotates by day (`hours(n) = {n mod 4 + 4k, k = 0..5}`), so every 4 consecutive days cover all 24 hours |
 | Files | 552 hourly archives |
 | Compressed size | 44.6 GB (measured by HTTP HEAD on every file) |
-| Estimated events | ≈ 85 million (1.91 million events per compressed GB, measured on a full-day sample) |
+| Events | 85,280,352 distinct events (measured) |
 
 **Period rationale.** From October 2025 the GitHub Events API reduced event payloads (for example, PushEvent no longer includes `commits`, `size` and `distinct_size`). By late 2026 hourly archives contain only a few thousand events and no PushEvent, CreateEvent or DeleteEvent records. The selected period is the most recent interval with complete payloads.
 
-**Sampling rationale.** The full period is about 175 GB compressed. Sampling 25 % of the hours keeps the dataset within the available storage while preserving (a) a continuous daily series, (b) balanced coverage of all time zones within each day and (c) coverage of all 24 hours of the day every 4 days. Counts are reported as sampled values. Comparisons between days use identical sampling weights.
+**Sampling rationale.** The full period is about 178 GB compressed. Sampling 25 % of the hours keeps the dataset within the available storage while preserving (a) a continuous daily series, (b) balanced coverage of all time zones within each day and (c) coverage of all 24 hours of the day every 4 days. Counts are reported as sampled values. Comparisons between days use identical sampling weights.
 
 ## 5. Success criteria
 
@@ -44,5 +44,5 @@ How can a scalable data platform characterise the evolution of the open-source e
 3. Curated data are stored as partitioned Parquet/Iceberg tables, with common fields in a shared event table and type-specific fields in per-type tables.
 4. All analytical sub-questions are answered by distributed jobs and SQL queries over tens of millions of events.
 5. A dashboard presents the results interactively.
-6. Experiments quantify: raw JSON vs columnar storage; data scale (10M → 50M → full dataset of ≈ 85M events); at least two partition layouts; scale-out across worker counts; recovery after a worker is terminated; and the dominant cost in at least one Spark execution plan.
+6. Experiments quantify: raw JSON vs columnar storage; data scale (10M → 50M → full dataset of 85.3M events; a 100M+ point is outside the disk and memory available on the single host); at least two partition layouts; scale-out across worker counts; recovery after a worker is terminated; and the dominant cost in at least one Spark execution plan.
 7. The full system runs on Kubernetes and can be reproduced from the repository.

@@ -135,10 +135,33 @@ Record sizes are bimodal. 78 % of records are under 2 KB (mainly PushEvent and C
 **Implications for processing**
 1. Automated accounts dominate a large share of activity. Contributor metrics must be reported both including and excluding bot accounts.
 2. Activity per actor and per repository is highly skewed. Aggregations keyed by actor or repository are expected to show shuffle-partition skew.
-3. No duplicates were found within one day. Deduplication on `id` is still applied across the whole dataset, because adjacent archives can overlap.
+3. No duplicates were found within one day. Deduplication on `id` is still applied across the whole dataset; over the full period it removed 6 repeated records (section 5).
 4. `payload.commits[].author.email` contains personal e-mail addresses. The curated layer drops this field and keeps only commit counts and SHA values.
 
-## 5. Schema changes outside the selected period
+## 5. Data-quality results (full period)
+
+Measured while building the curated tables from all 552 files, and by reconciliation checks on the result.
+
+| Check | Result |
+|---|---|
+| Rows read from the raw archives | 85,280,358 |
+| Corrupt (unparseable) rows | 0 |
+| Rows with a null key field (`event_id`, `repo_id`, `actor_id`, `created_at`) | 0 |
+| Repeated `event_id` rows removed | 6 |
+| Rows in the curated event table | 85,280,352 |
+| Repeated `event_id` in any curated table | 0 |
+| Per-type tables whose row count equals the event table for their types | 9 of 9 |
+| Events whose `created_at` hour differs from the hour of the source file | 0 |
+| Merged pull requests without a merge time, or a merge time without the merged flag | 0 / 0 |
+| Null rate of required columns | 0, except 0.003 % of pull-request rows without author and creation time |
+| Hours with fewer than 60 % of the median event count | 3, all in the week of 2025-09-08 (listed in section 2) |
+| Share of events by `[bot]` accounts | 26.97 % |
+
+**Nulls by design.** Open pull requests have no close or merge time, open issues have no close time or state reason, review rows and review-comment rows each lack the columns of the other, and a new fork has no detected language.
+
+**Coverage.** The dataset holds 6 of the 24 hours of each day. All counts are counts observed in the sampled hours.
+
+## 6. Schema changes outside the selected period
 
 | Date of sample | Observed change |
 |---|---|

@@ -65,3 +65,16 @@ In query-benchmark mode Superset is stopped and Trino runs 2 workers (8.5 GB ins
 | Download 552 files | 8 MB/s measured with 8 parallel transfers | ≈ 95 min |
 | Parse raw → silver | single-node DuckDB on 4 threads: 1.97 GB raw parsed and written in about 60 s; Spark with 8 cores assumed to achieve the same order of magnitude | ≈ 25–45 min |
 | Gold aggregations | silver is about 6 GB | minutes per job |
+
+## 5. Estimates compared with measurements
+
+| Item | Estimate | Measured |
+|---|---|---|
+| Raw archives | 44.6 GB | 44.56 GB |
+| Silver tables (layout L1) | 6.0 GB | 6.4 GB |
+| Gold tables | ≤ 2.0 GB | 1.43 GB |
+| Download of 552 files | ≈ 95 min | ≈ 146 min with 16 workers, limited by the source bandwidth |
+| Parse raw → silver | ≈ 25–45 min | 64 min with 3 executors |
+| Gold aggregations | minutes per job | 13–15 min for all 15 tables |
+
+The storage estimates held within 7 % or were conservative. Processing and download took longer than estimated.

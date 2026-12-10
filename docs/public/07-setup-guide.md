@@ -4,7 +4,7 @@
 
 | Item | Requirement |
 |---|---|
-| Host | Windows 11 with WSL2, ≥ 16 GB RAM, ≥ 12 logical CPUs, ≥ 80 GB free disk |
+| Host | Windows 11 with WSL2, ≥ 16 GB RAM, ≥ 12 logical CPUs, ≥ 80 GB free disk (about 90 GB at the peak of the storage-format experiments) |
 | WSL distribution | Debian 13 with systemd enabled (`/etc/wsl.conf`: `[boot] systemd=true`) |
 | WSL resources (`%UserProfile%\.wslconfig`) | `memory=12GB`, `processors=12`, `swap=16GB` |
 | Network | HTTPS access to `data.gharchive.org`, Docker Hub, Maven Central, GitHub releases |
@@ -267,7 +267,45 @@ docker run --rm --mount "type=bind,src=$(pwd -P),dst=/work" -w /work python:3.12
   sh -c 'pip install --no-cache-dir matplotlib==3.10.7 && python scripts/plot_w10.py'
 ```
 
-## 13. Stop and restart
+## 13. Reproduce the W11 fault-injection and execution-plan runs
+
+Use the full dataset. Without `--execute` every command only prints what it would submit. Run one scenario at a time.
+
+```bash
+make serving-down
+docker build -t bdsp/spark:0.11 -f images/spark/Dockerfile . && bash scripts/import-image.sh bdsp/spark:0.11
+docker build -t bdsp/spark:0.12 -f images/spark/Dockerfile . && bash scripts/import-image.sh bdsp/spark:0.12
+python3 -u scripts/exp_w11.py control --execute        # W-AGG without a fault
+python3 -u scripts/exp_w11.py f1 --execute             # delete an executor pod
+python3 -u scripts/exp_w11.py f2 --execute             # stop an agent node and start it again
+python3 -u scripts/exp_w11.py f3 --execute             # delete the driver during a write, inspect, re-run
+python3 -u scripts/exp_w11_ingest.py --execute         # downloader loss, isolated object store
+```
+
+F2 stops only a node that hosts neither the driver nor a `kube-system` pod. If no executor runs on such a node, nothing is injected (`fault` is `null`) and the run must be repeated. For the accepted run the driver was pinned to one node by adding `kubernetes.io/hostname: k3d-bdsp-agent-1` to the driver `nodeSelector` in `spark/apps/exp-bench.template.yaml`, and the metrics-server pod was moved off `k3d-bdsp-agent-2`. If a run is interrupted while a node is stopped, start it with `docker start k3d-bdsp-agent-<n>`.
+
+F4 runs on Trino with two workers:
+
+```bash
+TRINO_WORKERS=2 bash scripts/trino-up.sh
+python3 -u scripts/exp_w11_trino.py --execute
+make serving-down
+```
+
+Execution plans and stage statistics:
+
+```bash
+python3 -u scripts/exp_w11.py explain --aqe on --execute
+python3 -u scripts/exp_w11.py explain --aqe off --execute
+python3 -u scripts/exp_w11.py explain --workload wjoin --aqe on --execute
+python3 -u scripts/exp_w11.py explain --workload wjoin --aqe off --execute
+python3 -u scripts/exp_w11.py explain --salt 8 --execute
+python3 -u scripts/exp_w11.py explain --approx-rsd 0.05 --execute
+```
+
+Each run writes its records to a new directory under `experiments/w11/`. The unit tests of the harnesses need no cluster: `python3 -m unittest discover -s scripts/tests`.
+
+## 14. Stop and restart
 
 ```bash
 make stop                           # stop the cluster; all data is kept

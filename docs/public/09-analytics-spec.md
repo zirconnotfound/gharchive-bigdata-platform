@@ -185,7 +185,7 @@ Merge rate is merged pull requests divided by closed pull requests.
 
 ### 7.2 Time to merge
 
-A closing event carries the creation time of the pull request, so each duration is exact although events are sampled.
+A closing event carries the creation time of the pull request, so each duration is exact although events are sampled. This table counts distinct pull requests seen as merged in any event, while the totals in 7.1 count merging close events, so the two merged counts differ by less than 0.1 %.
 
 | Author | Merged PRs | 25th percentile | Median | 75th percentile | 90th percentile |
 |---|---|---|---|---|---|

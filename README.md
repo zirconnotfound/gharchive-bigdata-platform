@@ -24,7 +24,16 @@ make help          # individual steps
 | `superset/` | dashboard definitions and export |
 | `scripts/` | deployment, run and verification scripts |
 | `experiments/w10/` | recorded inputs for the W10 figures and the Trino reference benchmark |
-| `experiments/` | [W11 fault tolerance](experiments/fault-tolerance.md) and [Spark execution plan analysis](experiments/execution-plan-analysis.md) |
+| `experiments/w11/` | run records of the fault-injection and execution-plan experiments |
 | `docs/public/` | project documents |
 
 Experiment and profiling scripts write additional results locally under `experiments/` and `explore/output/`.
+
+## Documents
+
+| Topic | Documents in `docs/public/` |
+|---|---|
+| Problem, data and design | `01-problem-statement`, `02-dataset-report`, `03-architecture`, `04-data-model`, `15-event-schema` |
+| Planning | `05-experiment-plan`, `06-capacity-estimate` |
+| Build and use | `07-setup-guide`, `08-transformation-spec`, `09-analytics-spec`, `10-query-catalog`, `11-dashboard-guide` |
+| Experiments | `12-storage-format`, `13-partitioning`, `14-scalability`, `16-fault-tolerance`, `17-execution-plan-analysis` |

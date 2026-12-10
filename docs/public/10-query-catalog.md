@@ -39,7 +39,7 @@ For each query one warm-up run is discarded, then 3 runs are measured. Latency i
 
 ## 4. Results
 
-These results use the Trino configuration in section 1. The rerun returned the same fingerprint as the earlier measurement for each query.
+These results use the Trino configuration in section 1. Each query returned the same fingerprint as in an earlier series on the same data. The latencies come from one session; the storage-format, partitioning and scalability experiments were separate sessions, so absolute values are comparable only within one series.
 
 | Query | Median (s) | Range (s) | Rows read | Data read (MB) | Peak memory (MB) | Result rows |
 |---|---:|---:|---:|---:|---:|---:|

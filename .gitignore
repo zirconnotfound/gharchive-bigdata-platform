@@ -13,14 +13,12 @@ __pycache__/
 /scripts/windows/
 /explore/output/
 /experiments/*
-!/experiments/fault-tolerance.md
-!/experiments/execution-plan-analysis.md
 !/experiments/w10/
 /experiments/w10/*
 !/experiments/w11/
 /experiments/w11/*
 
-# Run records cited by the W11 reports; driver logs, manifests and other runs stay local
+# W11 run records; driver logs, manifests and other runs stay local
 !/experiments/w11/w11-control-1210-124659-ad593/
 !/experiments/w11/w11-f1-1210-130654-1cf08/
 !/experiments/w11/w11-f1-1210-130853-a9a50/

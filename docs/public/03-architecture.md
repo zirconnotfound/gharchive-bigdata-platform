@@ -8,7 +8,7 @@
 | Preserve original archives immutably | Raw storage tier with S3 Object Lock. Archives are stored byte-identical, with checksums |
 | Heterogeneous, nested JSON | Spark parses with an explicit per-type schema. Common envelope and type-specific fields go to separate tables |
 | Efficient columnar storage | Apache Iceberg tables with Parquet (zstd) data files, partitioned and sorted |
-| Distributed aggregation over tens of millions of events | Spark on Kubernetes with dynamic executor count |
+| Distributed aggregation over tens of millions of events | Spark on Kubernetes with a configurable executor count |
 | Interactive SQL serving and dashboard | Trino reads Iceberg tables directly. Apache Superset queries Trino |
 | Scalability and fault-recovery experiments | Executor count is configurable per job. Executor pods and nodes can be terminated individually |
 | Zero licence cost | Open-source components only |
@@ -116,8 +116,8 @@ Measured single-stream throughput with an 81 MB object:
 | Failure | Mechanism |
 |---|---|
 | Executor pod lost | Spark reschedules the failed tasks. Lost shuffle output is recomputed from lineage. The Kubernetes scheduler starts a replacement executor |
-| Agent node lost | As for an executor, for all executors on that node. Pods are rescheduled onto the remaining nodes |
-| Driver lost during write | Uncommitted data files are never referenced by table metadata. A re-run overwrites the same partitions |
+| Agent node lost | As for an executor, for all executors on that node, detected after the 120 s heartbeat timeout. The remaining executors can finish the job before a replacement starts |
+| Driver lost during write | Uncommitted data files are never referenced by table metadata. Commits are atomic per table, so tables of one batch can differ until a re-run overwrites the same partitions |
 | Downloader pod lost | The Job controller starts a replacement pod. Expired leases return the work to the queue, and the checksum comparison skips files already stored |
 | Trino worker lost | Running queries on that worker fail and are resubmitted. The coordinator excludes the dead worker |
 

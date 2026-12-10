@@ -5,11 +5,11 @@
 | Item | Rule |
 |---|---|
 | Environment | Kubernetes cluster (k3d: 1 server + 3 agent nodes) on one host with 12 vCPU and 12 GB RAM assigned to the WSL2 VM |
-| Executor unit | 2 vCPU and 2.3 GB memory per Spark executor (1.2 GB heap, 1.1 GB overhead). Worker counts are expressed in executors; at most 3 executors fit the memory of the host together with the driver and the storage services |
+| Executor unit | 2 vCPU and 2.3 GB memory per Spark executor (1.2 GB heap, 1.1 GB overhead) in experiment runs; the batch jobs that build the curated and aggregate tables use 1.4 GB heap and 0.9 GB overhead. Worker counts are expressed in executors; at most 3 executors fit the memory of the host together with the driver and the storage services |
 | Isolation | Only the components needed by the experiment are running. Trino and Superset are scaled to zero during Spark experiments, and vice versa |
 | Trino configuration | 1 coordinator (2 GiB) and 2 workers (3.25 GiB each), JVM heap 55 % of the container limit, 8 task worker threads per worker, query memory 1,200 MB per node, no spill to disk |
 | Warm-up | One run per configuration before the measured runs, excluded from the results. The raw-to-curated data-scale series (E2, W-PARSE) has no warm-up run because one run takes up to more than an hour and reads its input from the raw tier |
-| Repetitions | 3 measured runs per configuration, interleaved over the configurations of a series. The median is reported, with min–max as error bars |
+| Repetitions | 3 measured runs per configuration, interleaved over the configurations of a series. The median is reported, with min–max as error bars. E5 and E6 record one accepted run per scenario or variant, so their durations are descriptive |
 | Cache | Spark: new application per run, so there is no cross-run cache. Trino: query result caching disabled. The OS page cache is not flushed; this limitation applies equally to all configurations |
 | Metrics source | Spark: REST API of the driver (stage and task metrics: duration, shuffle read/write, spill, GC time, executor memory peaks); timing starts after all executors are registered. Trino: statistics of the client protocol (wall time, CPU time, physical input bytes, splits). Bytes read from storage: network bytes sent by the S3 gateway during the run, measured the same way for both engines. Host: CPU utilisation of the VM and metrics-server node samples every 5 s. Storage: object-store listing and Iceberg metadata tables (`files`, `partitions`) |
 | Validity | A run during which the host was suspended is discarded and repeated |
@@ -31,7 +31,7 @@
 |---|---|---|
 | W-PARSE | Raw `.json.gz` → curated tables (parse, flatten, deduplicate, write) | CPU-bound decompression and parsing; non-splittable gzip inputs |
 | W-AGG | Weekly repository activity with exact distinct contributors per repository and week, plus growth z-score against a trailing 4-week baseline | Wide shuffle on `repo_id`; skew from very active repositories |
-| W-JOIN | Issue-to-pull-request linking: closing references in PR bodies joined to issue events on (`repo_id`, number) | Shuffle join; skew from bot-generated repositories |
+| W-JOIN | Issue-to-pull-request linking: closing references in PR bodies and comments, joined to issue and pull-request metadata on (`repo_id`, number) | Shuffle join; skew from bot-generated repositories |
 | Q1 | Events per day and type (full scan, 2 columns) | Projection-friendly |
 | Q2 | Top-100 repositories by distinct human contributors in a date range. On Trino the distinct count is expressed as two aggregation levels and repository ids are returned without names; ids, counts and ranking equal those of the `COUNT(DISTINCT)` form | Filter, group by, distinct |
 | Q3 | Full activity history of one repository | Highly selective point filter |
@@ -103,6 +103,6 @@
 
 Each experiment produces:
 - the raw run log (JSON Lines);
-- charts (runtime/throughput vs the independent variable, with error bars);
+- for E1–E4, charts (runtime/throughput vs the independent variable, with error bars);
 - the execution-plan or UI evidence where relevant;
 - a written interpretation linking the observed behaviour to the system mechanism.

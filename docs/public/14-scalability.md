@@ -16,6 +16,8 @@ Spark used three executors. The W-PARSE data-scale series used the `MEMORY_AND_D
 | 1 Jul–23 Aug 2025 | 49,690,374 | 2,183.77 (2,142.46–2,316.11) | 22.8 | 59.33 (53.69–61.26) | 3.11 (3.08–3.67) |
 | 1 Jul–30 Sep 2025 | 85,280,352 | 3,942.82 (3,738.60–4,008.88) | 21.6 | 88.88 (88.53–90.38) | 5.38 (5.28–5.80) |
 
+The three-executor W-AGG median on the full dataset is 88.88 s here and 67.98 s in the scale-out series below. The two series ran in separate sessions on different days, and values are compared only within a series.
+
 W-PARSE throughput uses raw counts of 10,152,745, 49,690,379 and 85,280,358 respectively. W-AGG and Q2 read from curated tables. The largest subset contains the full sampled dataset of 85.28 million events and 44.56 GB of compressed input.
 
 | Subset | W-PARSE shuffle read / disk spill (GB) | W-PARSE peak executor JVM RSS (GB) | W-AGG shuffle read / disk spill (GB) | Q2 Trino physical input (MB) |
@@ -34,7 +36,7 @@ A linear fit over the three median points gives slopes of 45.9 s, 0.832 s and 0.
 
 The scale-out series varies the number of executors from one to three at two vCPU per executor. W-PARSE processes 48 gzip files and 7,382,525 events over 7–14 July 2025 in two-day batches. Each batch contains 12 input files. W-AGG processes the full dataset of 85,280,352 events. The experiment uses one warm-up and three measured repetitions per configuration. Each round alternates the executor counts in order, with one Spark application per measurement.
 
-All E4 reruns use image `bdsp/spark:0.11`. W-PARSE uses `DISK_ONLY` for the flattened and cleaned intermediate data across all executor counts. The initial in-memory E4 configuration exhausted the Java heap with one executor during cache serialization. The original E2 series uses a different cache policy and input range. The Windows host's WSL swap file was moved from C: to D: after the disk guard interrupted the first round. The harness records swap I/O for each completed measurement.
+All E4 reruns use image `bdsp/spark:0.11`. W-PARSE uses `DISK_ONLY` for the flattened and cleaned intermediate data across all executor counts. The initial in-memory E4 configuration exhausted the Java heap with one executor during cache serialization. The original E2 series uses a different cache policy and input range. The first round was interrupted by low free space on the host system drive, and the WSL swap file was moved to the data drive before it resumed. The harness records swap I/O for each completed measurement.
 
 ### Scale-out results
 
@@ -51,6 +53,6 @@ Speedup is the median time with one executor divided by the median at the indica
 
 - W-PARSE median time fell from 412.41 s with two executors to 359.62 s with three, a 12.8% reduction. The three-executor measurements had the wider range.
 - W-AGG median time fell from 73.10 s with two executors to 67.98 s with three, a 7.0% reduction. The measured ranges overlap for these two configurations.
-- All configurations matched their workload's reference fingerprint. These measurements describe scale-out on one shared host, where storage, CPU and memory are shared across executors. The host was observed running on battery during two early measured runs after resumption, and AC power was connected during round 2.
+- All configurations matched their workload's reference fingerprint. These measurements describe scale-out on one shared host, where storage, CPU and memory are shared across executors. The host ran on battery during two early measured runs after the series resumed; AC power was connected during round 2.
 
 ![Data scale and executor scale-out](figures/w10-scalability.png)
