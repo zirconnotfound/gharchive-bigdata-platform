@@ -1,0 +1,191 @@
+[
+  {
+    "stageId": 8,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 1,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 336,
+    "shuffleWriteBytes": 0,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      33.0,
+      33.0,
+      33.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      336.0,
+      336.0,
+      336.0
+    ]
+  },
+  {
+    "stageId": 7,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 4,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 6269713,
+    "shuffleWriteBytes": 336,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      231.0,
+      249.0,
+      249.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      1572987.0,
+      1595413.0,
+      1595413.0
+    ]
+  },
+  {
+    "stageId": 6,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 128,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 96264765,
+    "shuffleWriteBytes": 6269713,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      74.0,
+      203.0,
+      422.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      751723.0,
+      759352.0,
+      761321.0
+    ]
+  },
+  {
+    "stageId": 5,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 128,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 141654111,
+    "shuffleWriteBytes": 8141847,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      188.0,
+      383.0,
+      952.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      1106810.0,
+      1115645.0,
+      1125439.0
+    ]
+  },
+  {
+    "stageId": 4,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 23,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 0,
+    "shuffleWriteBytes": 88122918,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      617.0,
+      5568.0,
+      5569.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "stageId": 3,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 128,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 4677990,
+    "shuffleWriteBytes": 5820490,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      112.0,
+      281.0,
+      400.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      36505.0,
+      38233.0,
+      39256.0
+    ]
+  },
+  {
+    "stageId": 2,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 46,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 0,
+    "shuffleWriteBytes": 73638106,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      569.0,
+      981.0,
+      1080.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "stageId": 1,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 23,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 0,
+    "shuffleWriteBytes": 62195515,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      609.0,
+      1104.0,
+      1205.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "stageId": 0,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 46,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 0,
+    "shuffleWriteBytes": 4677990,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      727.0,
+      2339.0,
+      2454.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+]

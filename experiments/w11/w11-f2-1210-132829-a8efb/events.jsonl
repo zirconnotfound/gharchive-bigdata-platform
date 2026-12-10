@@ -1,0 +1,7 @@
+{"ts": "2026-12-10T13:28:29+00:00", "event": "submit", "app": "w11-f2-1210-132829-a8efb", "mode": "f2"}
+{"ts": "2026-12-10T13:29:26+00:00", "event": "fault_requested", "stage": 0, "stage_attempt": 0, "completed_tasks": 60, "stage_tasks": 92, "executor": "1", "pod": "exp-wagg-8a6e7fa260244741-exec-1", "pod_uid": "dc6b4e6c-cc46-458b-8e98-c5b1a464b1d8", "initial_executors": ["1", "2", "3"], "node": "k3d-bdsp-agent-2", "executors_on_node": ["1"]}
+{"ts": "2026-12-10T13:29:33+00:00", "event": "fault_accepted", "stage": 0, "stage_attempt": 0, "completed_tasks": 60, "stage_tasks": 92, "executor": "1", "pod": "exp-wagg-8a6e7fa260244741-exec-1", "pod_uid": "dc6b4e6c-cc46-458b-8e98-c5b1a464b1d8", "initial_executors": ["1", "2", "3"], "node": "k3d-bdsp-agent-2", "executors_on_node": ["1"]}
+{"ts": "2026-12-10T13:31:42+00:00", "event": "executor_lost", "executor": "1"}
+{"ts": "2026-12-10T13:33:20+00:00", "event": "node_started", "node": "k3d-bdsp-agent-2"}
+{"ts": "2026-12-10T13:33:27+00:00", "event": "node_ready", "node": "k3d-bdsp-agent-2"}
+{"ts": "2026-12-10T13:33:27+00:00", "event": "finished", "state": "COMPLETED", "valid": true}

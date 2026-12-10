@@ -1,0 +1,83 @@
+{
+  "application": "w11-explain-1210-142647-99950",
+  "mode": "explain",
+  "workload": "wagg",
+  "state": "COMPLETED",
+  "valid": true,
+  "node_restored": true,
+  "baseline": {
+    "config": "E4/wagg/SFULL-x3-rerun",
+    "rows": 19915156,
+    "fingerprint": "19176192364411936467641",
+    "median_s": 67.977,
+    "range_s": [
+      65.077,
+      82.163
+    ]
+  },
+  "fingerprint_match": false,
+  "max_poll_gap_s": 4.22,
+  "fault": null,
+  "result": {
+    "job": "exp-bench",
+    "workload": "wagg",
+    "source": "silver",
+    "layout": null,
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "executors": 3,
+    "app_id": "spark-4eaec832610140229450bdf1b074923a",
+    "executor_wait_s": 0.0,
+    "started_epoch": 1796912842.5053587,
+    "seconds": 140.391,
+    "result_rows": 19915156,
+    "fingerprint": "20720072144328625336265",
+    "aqe": "on",
+    "approx_error": {
+      "groups": 19915156,
+      "differ": 9704,
+      "exact_total": 13716159,
+      "approx_total": 13710131,
+      "mean_rel": 0.00012299531486224488,
+      "p99_rel": 0.0,
+      "max_rel": 0.5
+    },
+    "metrics": {
+      "numTasks": 134,
+      "numFailedTasks": 0,
+      "inputBytes": 1173469966,
+      "inputRecords": 85280352,
+      "outputBytes": 0,
+      "shuffleReadBytes": 2321734754,
+      "shuffleWriteBytes": 2321734754,
+      "memoryBytesSpilled": 12331242000,
+      "diskBytesSpilled": 1077397152,
+      "executorRunTime": 733649,
+      "executorCpuTime": 600325257449,
+      "jvmGcTime": 11089,
+      "stages": 4,
+      "failed_stages": 0,
+      "longest_stage": {
+        "tasks": 26,
+        "run_ms": 351069,
+        "task_ms_p50_p95_max": [
+          14340.0,
+          15940.0,
+          16147.0
+        ],
+        "shuffle_read_p50_p95_max": [
+          54972936.0,
+          55098155.0,
+          55191031.0
+        ]
+      },
+      "executors_seen": 3,
+      "executor_peak_bytes": {
+        "JVMHeapMemory": 1231163888,
+        "ProcessTreeJVMRSSMemory": 1737244672,
+        "ProcessTreePythonRSSMemory": 0
+      }
+    }
+  },
+  "overhead_vs_w10_s": null
+}

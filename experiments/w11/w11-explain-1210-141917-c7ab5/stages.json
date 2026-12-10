@@ -1,0 +1,107 @@
+[
+  {
+    "stageId": 4,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 1,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 10859,
+    "shuffleWriteBytes": 0,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      22.0,
+      22.0,
+      22.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      10859.0,
+      10859.0,
+      10859.0
+    ]
+  },
+  {
+    "stageId": 3,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 128,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 931809308,
+    "shuffleWriteBytes": 10859,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      483.0,
+      1212.0,
+      2071.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      7276742.0,
+      7335055.0,
+      7355670.0
+    ]
+  },
+  {
+    "stageId": 2,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 128,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 1054999547,
+    "shuffleWriteBytes": 931809308,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      486.0,
+      2047.0,
+      2755.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      8243936.0,
+      8282862.0,
+      8302131.0
+    ]
+  },
+  {
+    "stageId": 1,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 128,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 1480531470,
+    "shuffleWriteBytes": 1054999547,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      619.0,
+      2490.0,
+      4155.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      11569312.0,
+      11615375.0,
+      11660132.0
+    ]
+  },
+  {
+    "stageId": 0,
+    "attemptId": 0,
+    "name": "collect at /opt/bdsp/jobs/exp_bench.py:366",
+    "status": "COMPLETE",
+    "numTasks": 92,
+    "numFailedTasks": 0,
+    "shuffleReadBytes": 0,
+    "shuffleWriteBytes": 1480531470,
+    "diskBytesSpilled": 0,
+    "task_ms_p50_p95_max": [
+      1852.0,
+      8816.0,
+      10700.0
+    ],
+    "shuffle_read_p50_p95_max": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+]

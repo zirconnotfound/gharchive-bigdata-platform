@@ -1,0 +1,92 @@
+{
+  "application": "w11-f2-1210-132829-a8efb",
+  "mode": "f2",
+  "workload": "wagg",
+  "state": "COMPLETED",
+  "valid": true,
+  "node_restored": true,
+  "baseline": {
+    "config": "E4/wagg/SFULL-x3-rerun",
+    "rows": 19915156,
+    "fingerprint": "19176192364411936467641",
+    "median_s": 67.977,
+    "range_s": [
+      65.077,
+      82.163
+    ]
+  },
+  "fingerprint_match": true,
+  "max_poll_gap_s": 12.13,
+  "fault": {
+    "stage": 0,
+    "stage_attempt": 0,
+    "completed_tasks": 60,
+    "stage_tasks": 92,
+    "executor": "1",
+    "pod": "exp-wagg-8a6e7fa260244741-exec-1",
+    "pod_uid": "dc6b4e6c-cc46-458b-8e98-c5b1a464b1d8",
+    "initial_executors": [
+      "1",
+      "2",
+      "3"
+    ],
+    "node": "k3d-bdsp-agent-2",
+    "executors_on_node": [
+      "1"
+    ],
+    "loss_observed": true,
+    "replacement_s": null
+  },
+  "result": {
+    "job": "exp-bench",
+    "workload": "wagg",
+    "source": "silver",
+    "layout": null,
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "executors": 3,
+    "app_id": "spark-653627b28e474fbcb45e7d27d0cb3aa3",
+    "executor_wait_s": 0.0,
+    "started_epoch": 1796909327.7884097,
+    "seconds": 261.695,
+    "result_rows": 19915156,
+    "fingerprint": "19176192364411936467641",
+    "metrics": {
+      "numTasks": 151,
+      "numFailedTasks": 23,
+      "inputBytes": 1446032795,
+      "inputRecords": 104790507,
+      "outputBytes": 0,
+      "shuffleReadBytes": 3421956761,
+      "shuffleWriteBytes": 3767244274,
+      "memoryBytesSpilled": 0,
+      "diskBytesSpilled": 0,
+      "executorRunTime": 546325,
+      "executorCpuTime": 447287102755,
+      "jvmGcTime": 5967,
+      "stages": 5,
+      "failed_stages": 0,
+      "longest_stage": {
+        "tasks": 92,
+        "run_ms": 261682,
+        "task_ms_p50_p95_max": [
+          1682.0,
+          10057.0,
+          11613.0
+        ],
+        "shuffle_read_p50_p95_max": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "executors_seen": 3,
+      "executor_peak_bytes": {
+        "JVMHeapMemory": 1124723424,
+        "ProcessTreeJVMRSSMemory": 1731100672,
+        "ProcessTreePythonRSSMemory": 0
+      }
+    }
+  },
+  "overhead_vs_w10_s": 193.72
+}

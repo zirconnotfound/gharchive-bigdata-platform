@@ -1,0 +1,42 @@
+{
+  "application": "w11-f4-1210-141449-a9fc7",
+  "mode": "f4",
+  "baseline": {
+    "config": "E2/q2/SFULL",
+    "rows": 100,
+    "fingerprint": "8363a4ae3abcb0c0",
+    "median_wall_s": 5.375
+  },
+  "control": {
+    "ok": true,
+    "injected_after_s": null,
+    "error": null,
+    "query_id": "20261210_141450_00002_y23ih",
+    "wall_s": 23.404,
+    "rows": 100,
+    "fingerprint": "8363a4ae3abcb0c0"
+  },
+  "fault": {
+    "pod": "trino-worker-6fb944dc78-dmnrj",
+    "completed_splits": 52,
+    "total_splits": 139
+  },
+  "faulted_run": {
+    "ok": false,
+    "injected_after_s": 9.175,
+    "error": "TOO_MANY_REQUESTS_FAILED: Encountered too many errors talking to a worker node. The node may have crashed or be under too much load. This is probably a transient issue, so please retry your query in a few minutes. (getting task status http://10.42.0.177:8080/v1/task/20261210_141513_00003_y23ih.1.1.0 - 29 failures, failure duration 60.01s, total failed request time 48.25s)",
+    "query_id": "20261210_141513_00003_y23ih",
+    "wall_s": 69.779
+  },
+  "workers_active_after_s": 1.1,
+  "resubmitted_run": {
+    "ok": true,
+    "injected_after_s": null,
+    "error": null,
+    "query_id": "20261210_141624_00005_y23ih",
+    "wall_s": 14.464,
+    "rows": 100,
+    "fingerprint": "8363a4ae3abcb0c0"
+  },
+  "valid": true
+}

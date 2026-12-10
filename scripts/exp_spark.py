@@ -167,14 +167,18 @@ def reclaim_space() -> None:
         print(f"vacuum failed: {p.stderr.strip()[-300:]}", flush=True)
 
 
-def submit(c: dict) -> tuple[str, dict | None, str]:
+def render_manifest(c: dict, app_name: str = "exp-bench") -> str:
     args = ["--workload", c["workload"], "--executors", str(c["executors"])]
     for k, v in c["args"].items():
         args += [f"--{k.replace('_', '-')}", str(v)]
     manifest = (ROOT / "spark/apps/exp-bench.template.yaml").read_text()
-    manifest = (manifest.replace("@IMAGE@", c["image"]).replace("@ARGS@", json.dumps(args))
-                .replace("@EXECUTORS@", str(c["executors"]))
-                .replace("@SHUFFLE@", str(c["shuffle"])))
+    return (manifest.replace("  name: exp-bench\n", f"  name: {app_name}\n", 1)
+            .replace("@IMAGE@", c["image"]).replace("@ARGS@", json.dumps(args))
+            .replace("@EXECUTORS@", str(c["executors"])).replace("@SHUFFLE@", str(c["shuffle"])))
+
+
+def submit(c: dict) -> tuple[str, dict | None, str]:
+    manifest = render_manifest(c)
     sh("kubectl", "-n", "spark", "delete", "sparkapplication", "exp-bench", "--ignore-not-found")
     sh("kubectl", "-n", "spark", "wait", "--for=delete", "pod/exp-bench-driver", "--timeout=180s", check=False)
     sh("kubectl", "-n", "spark", "wait", "--for=delete", "pod", "-l", "spark-role=executor", "--timeout=180s",

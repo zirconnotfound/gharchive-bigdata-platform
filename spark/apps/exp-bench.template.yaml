@@ -1,4 +1,4 @@
-# Template of one experiment run; scripts/exp_spark.py fills @IMAGE@, @ARGS@, @EXECUTORS@ and @SHUFFLE@.
+# SparkApplication template rendered by scripts/exp_spark.py.
 # Executor unit (D-049): 2 cores, 1200 MB heap + 1100 MB overhead (2.3 GB). With 1400 + 900 an executor was
 # OOM-killed in the pilot (off-heap memory).
 # Three executors and the driver fit the ~8.5 GB available to Spark.

@@ -1,0 +1,73 @@
+{
+  "application": "w11-control-1210-124659-ad593",
+  "mode": "control",
+  "workload": "wagg",
+  "state": "COMPLETED",
+  "valid": true,
+  "node_restored": true,
+  "baseline": {
+    "config": "E4/wagg/SFULL-x3-rerun",
+    "rows": 19915156,
+    "fingerprint": "19176192364411936467641",
+    "median_s": 67.977,
+    "range_s": [
+      65.077,
+      82.163
+    ]
+  },
+  "fingerprint_match": true,
+  "max_poll_gap_s": 5.65,
+  "fault": null,
+  "result": {
+    "job": "exp-bench",
+    "workload": "wagg",
+    "source": "silver",
+    "layout": null,
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "executors": 3,
+    "app_id": "spark-d4d5c1f9a80b4e648a28f4c07af33502",
+    "executor_wait_s": 0.0,
+    "started_epoch": 1796906846.4408443,
+    "seconds": 142.561,
+    "result_rows": 19915156,
+    "fingerprint": "19176192364411936467641",
+    "metrics": {
+      "numTasks": 151,
+      "numFailedTasks": 0,
+      "inputBytes": 1173469966,
+      "inputRecords": 85280352,
+      "outputBytes": 0,
+      "shuffleReadBytes": 3421956761,
+      "shuffleWriteBytes": 3421956761,
+      "memoryBytesSpilled": 0,
+      "diskBytesSpilled": 0,
+      "executorRunTime": 683529,
+      "executorCpuTime": 549812012106,
+      "jvmGcTime": 16181,
+      "stages": 5,
+      "failed_stages": 0,
+      "longest_stage": {
+        "tasks": 92,
+        "run_ms": 369789,
+        "task_ms_p50_p95_max": [
+          2678.0,
+          15731.0,
+          16531.0
+        ],
+        "shuffle_read_p50_p95_max": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "executors_seen": 3,
+      "executor_peak_bytes": {
+        "JVMHeapMemory": 1163349344,
+        "ProcessTreeJVMRSSMemory": 1747722240,
+        "ProcessTreePythonRSSMemory": 0
+      }
+    }
+  },
+  "overhead_vs_w10_s": 74.58
+}

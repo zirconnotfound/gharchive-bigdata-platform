@@ -1,0 +1,336 @@
+== Physical Plan ==
+* HashAggregate (61)
++- Exchange (60)
+   +- * HashAggregate (59)
+      +- * Project (58)
+         +- Exchange (57)
+            +- * Project (56)
+               +- * SortMergeJoin LeftOuter (55)
+                  :- * Sort (46)
+                  :  +- Exchange (45)
+                  :     +- * Project (44)
+                  :        +- * SortMergeJoin LeftOuter (43)
+                  :           :- * Project (34)
+                  :           :  +- * SortMergeJoin LeftOuter (33)
+                  :           :     :- * Sort (18)
+                  :           :     :  +- Exchange (17)
+                  :           :     :     +- ObjectHashAggregate (16)
+                  :           :     :        +- Exchange (15)
+                  :           :     :           +- ObjectHashAggregate (14)
+                  :           :     :              +- Union (13)
+                  :           :     :                 :- * Project (6)
+                  :           :     :                 :  +- * Filter (5)
+                  :           :     :                 :     +- * Generate (4)
+                  :           :     :                 :        +- * Project (3)
+                  :           :     :                 :           +- * Filter (2)
+                  :           :     :                 :              +- BatchScan lake.silver.pull_request_events (1)
+                  :           :     :                 +- * Project (12)
+                  :           :     :                    +- * Filter (11)
+                  :           :     :                       +- * Generate (10)
+                  :           :     :                          +- * Project (9)
+                  :           :     :                             +- * Filter (8)
+                  :           :     :                                +- BatchScan lake.silver.issue_comment_events (7)
+                  :           :     +- SortAggregate (32)
+                  :           :        +- * Sort (31)
+                  :           :           +- Exchange (30)
+                  :           :              +- SortAggregate (29)
+                  :           :                 +- * Sort (28)
+                  :           :                    +- Union (27)
+                  :           :                       :- * Project (22)
+                  :           :                       :  +- * Filter (21)
+                  :           :                       :     +- * ColumnarToRow (20)
+                  :           :                       :        +- BatchScan lake.silver.issues_events (19)
+                  :           :                       +- * Project (26)
+                  :           :                          +- * Filter (25)
+                  :           :                             +- * ColumnarToRow (24)
+                  :           :                                +- BatchScan lake.silver.issue_comment_events (23)
+                  :           +- * Sort (42)
+                  :              +- * HashAggregate (41)
+                  :                 +- Exchange (40)
+                  :                    +- * HashAggregate (39)
+                  :                       +- * Project (38)
+                  :                          +- * Filter (37)
+                  :                             +- * ColumnarToRow (36)
+                  :                                +- BatchScan lake.silver.pull_request_events (35)
+                  +- * Sort (54)
+                     +- * HashAggregate (53)
+                        +- Exchange (52)
+                           +- * HashAggregate (51)
+                              +- * Project (50)
+                                 +- * Filter (49)
+                                    +- * ColumnarToRow (48)
+                                       +- BatchScan lake.silver.pull_request_events (47)
+
+
+(1) BatchScan lake.silver.pull_request_events
+Output [4]: [created_at#2, repo_id#3L, pr_number#6, closing_refs#29]
+lake.silver.pull_request_events (branch=null) [filters=created_at IS NOT NULL, created_at >= 1751328000000000, created_at < 1759276800000000, closing_refs IS NOT NULL, pr_number IS NOT NULL, groupedBy=]
+
+(2) Filter [codegen id : 1]
+Input [4]: [created_at#2, repo_id#3L, pr_number#6, closing_refs#29]
+Condition : ((isnotnull(closing_refs#29) AND isnotnull(pr_number#6)) AND (size(closing_refs#29, true) > 0))
+
+(3) Project [codegen id : 1]
+Output [4]: [created_at#2, repo_id#3L, pr_number#6, closing_refs#29]
+Input [4]: [created_at#2, repo_id#3L, pr_number#6, closing_refs#29]
+
+(4) Generate [codegen id : 1]
+Input [4]: [created_at#2, repo_id#3L, pr_number#6, closing_refs#29]
+Arguments: explode(closing_refs#29), [created_at#2, repo_id#3L, pr_number#6], false, [issue_number#69]
+
+(5) Filter [codegen id : 1]
+Input [4]: [created_at#2, repo_id#3L, pr_number#6, issue_number#69]
+Condition : ((isnotnull(issue_number#69) AND (issue_number#69 > 0)) AND NOT (issue_number#69 = pr_number#6))
+
+(6) Project [codegen id : 1]
+Output [5]: [repo_id#3L, issue_number#69, pr_number#6, pr_body AS source#68, created_at#2]
+Input [4]: [created_at#2, repo_id#3L, pr_number#6, issue_number#69]
+
+(7) BatchScan lake.silver.issue_comment_events
+Output [5]: [created_at#77, repo_id#78L, issue_number#81, is_pull_request#82, closing_refs#89]
+lake.silver.issue_comment_events (branch=null) [filters=created_at IS NOT NULL, is_pull_request IS NOT NULL, created_at >= 1751328000000000, created_at < 1759276800000000, is_pull_request = true, closing_refs IS NOT NULL, issue_number IS NOT NULL, groupedBy=]
+
+(8) Filter [codegen id : 2]
+Input [5]: [created_at#77, repo_id#78L, issue_number#81, is_pull_request#82, closing_refs#89]
+Condition : ((((isnotnull(is_pull_request#82) AND is_pull_request#82) AND isnotnull(closing_refs#89)) AND isnotnull(issue_number#81)) AND (size(closing_refs#89, true) > 0))
+
+(9) Project [codegen id : 2]
+Output [4]: [created_at#77, repo_id#78L, issue_number#81, closing_refs#89]
+Input [5]: [created_at#77, repo_id#78L, issue_number#81, is_pull_request#82, closing_refs#89]
+
+(10) Generate [codegen id : 2]
+Input [4]: [created_at#77, repo_id#78L, issue_number#81, closing_refs#89]
+Arguments: explode(closing_refs#89), [created_at#77, repo_id#78L, issue_number#81], false, [issue_number#115]
+
+(11) Filter [codegen id : 2]
+Input [4]: [created_at#77, repo_id#78L, issue_number#81, issue_number#115]
+Condition : ((isnotnull(issue_number#115) AND (issue_number#115 > 0)) AND NOT (issue_number#115 = issue_number#81))
+
+(12) Project [codegen id : 2]
+Output [5]: [repo_id#78L, issue_number#115, issue_number#81 AS pr_number#113, pr_comment AS source#114, created_at#77]
+Input [4]: [created_at#77, repo_id#78L, issue_number#81, issue_number#115]
+
+(13) Union
+
+(14) ObjectHashAggregate
+Input [5]: [repo_id#3L, issue_number#69, pr_number#6, source#68, created_at#2]
+Keys [3]: [repo_id#3L, issue_number#69, pr_number#6]
+Functions [2]: [partial_collect_set(source#68, 0, 0), partial_min(created_at#2)]
+Aggregate Attributes [2]: [buf#497, min#498]
+Results [5]: [repo_id#3L, issue_number#69, pr_number#6, buf#499, min#500]
+
+(15) Exchange
+Input [5]: [repo_id#3L, issue_number#69, pr_number#6, buf#499, min#500]
+Arguments: hashpartitioning(repo_id#3L, issue_number#69, pr_number#6, 128), ENSURE_REQUIREMENTS, [plan_id=237]
+
+(16) ObjectHashAggregate
+Input [5]: [repo_id#3L, issue_number#69, pr_number#6, buf#499, min#500]
+Keys [3]: [repo_id#3L, issue_number#69, pr_number#6]
+Functions [2]: [collect_set(source#68, 0, 0), min(created_at#2)]
+Aggregate Attributes [2]: [collect_set(source#68, 0, 0)#131, min(created_at#2)#133]
+Results [5]: [repo_id#3L, issue_number#69, pr_number#6, array_sort(collect_set(source#68, 0, 0)#131, lambdafunction(if ((lambda left#135 < lambda right#136)) -1 else if ((lambda left#135 > lambda right#136)) 1 else 0, lambda left#135, lambda right#136, false), false) AS sources#132, min(created_at#2)#133 AS first_linked_at#134]
+
+(17) Exchange
+Input [5]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134]
+Arguments: hashpartitioning(repo_id#3L, issue_number#69, 128), ENSURE_REQUIREMENTS, [plan_id=239]
+
+(18) Sort [codegen id : 3]
+Input [5]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134]
+Arguments: [repo_id#3L ASC NULLS FIRST, issue_number#69 ASC NULLS FIRST], false, 0
+
+(19) BatchScan lake.silver.issues_events
+Output [6]: [created_at#144, repo_id#145L, issue_number#148, issue_state#150, issue_created_at#152, issue_closed_at#153]
+lake.silver.issues_events (branch=null) [filters=created_at IS NOT NULL, created_at >= 1751328000000000, created_at < 1759276800000000, issue_number > 0, repo_id IS NOT NULL, issue_number IS NOT NULL, groupedBy=]
+
+(20) ColumnarToRow [codegen id : 4]
+Input [6]: [created_at#144, repo_id#145L, issue_number#148, issue_state#150, issue_created_at#152, issue_closed_at#153]
+
+(21) Filter [codegen id : 4]
+Input [6]: [created_at#144, repo_id#145L, issue_number#148, issue_state#150, issue_created_at#152, issue_closed_at#153]
+Condition : (((issue_number#148 > 0) AND isnotnull(repo_id#145L)) AND isnotnull(issue_number#148))
+
+(22) Project [codegen id : 4]
+Output [6]: [repo_id#145L, issue_number#148, created_at#144, issue_state#150, issue_created_at#152, issue_closed_at#153]
+Input [6]: [created_at#144, repo_id#145L, issue_number#148, issue_state#150, issue_created_at#152, issue_closed_at#153]
+
+(23) BatchScan lake.silver.issue_comment_events
+Output [5]: [created_at#193, repo_id#194L, issue_number#197, is_pull_request#198, issue_state#199]
+lake.silver.issue_comment_events (branch=null) [filters=created_at IS NOT NULL, is_pull_request IS NOT NULL, created_at >= 1751328000000000, created_at < 1759276800000000, NOT (is_pull_request = true), issue_number > 0, repo_id IS NOT NULL, issue_number IS NOT NULL, groupedBy=]
+
+(24) ColumnarToRow [codegen id : 5]
+Input [5]: [created_at#193, repo_id#194L, issue_number#197, is_pull_request#198, issue_state#199]
+
+(25) Filter [codegen id : 5]
+Input [5]: [created_at#193, repo_id#194L, issue_number#197, is_pull_request#198, issue_state#199]
+Condition : ((((isnotnull(is_pull_request#198) AND NOT is_pull_request#198) AND (issue_number#197 > 0)) AND isnotnull(repo_id#194L)) AND isnotnull(issue_number#197))
+
+(26) Project [codegen id : 5]
+Output [6]: [repo_id#194L, issue_number#197, created_at#193, issue_state#199, null AS issue_created_at#228, null AS issue_closed_at#229]
+Input [5]: [created_at#193, repo_id#194L, issue_number#197, is_pull_request#198, issue_state#199]
+
+(27) Union
+
+(28) Sort [codegen id : 6]
+Input [6]: [repo_id#145L, issue_number#148, created_at#144, issue_state#150, issue_created_at#152, issue_closed_at#153]
+Arguments: [repo_id#145L ASC NULLS FIRST, issue_number#148 ASC NULLS FIRST], false, 0
+
+(29) SortAggregate
+Input [6]: [repo_id#145L, issue_number#148, created_at#144, issue_state#150, issue_created_at#152, issue_closed_at#153]
+Keys [2]: [repo_id#145L, issue_number#148]
+Functions [3]: [partial_max_by(issue_state#150, created_at#144), partial_max(issue_created_at#152), partial_max(issue_closed_at#153)]
+Aggregate Attributes [4]: [valueWithExtremumOrdering#501, extremumOrdering#502, max#503, max#504]
+Results [6]: [repo_id#145L, issue_number#148, valueWithExtremumOrdering#505, extremumOrdering#506, max#507, max#508]
+
+(30) Exchange
+Input [6]: [repo_id#145L, issue_number#148, valueWithExtremumOrdering#505, extremumOrdering#506, max#507, max#508]
+Arguments: hashpartitioning(repo_id#145L, issue_number#148, 128), ENSURE_REQUIREMENTS, [plan_id=259]
+
+(31) Sort [codegen id : 7]
+Input [6]: [repo_id#145L, issue_number#148, valueWithExtremumOrdering#505, extremumOrdering#506, max#507, max#508]
+Arguments: [repo_id#145L ASC NULLS FIRST, issue_number#148 ASC NULLS FIRST], false, 0
+
+(32) SortAggregate
+Input [6]: [repo_id#145L, issue_number#148, valueWithExtremumOrdering#505, extremumOrdering#506, max#507, max#508]
+Keys [2]: [repo_id#145L, issue_number#148]
+Functions [3]: [max_by(issue_state#150, created_at#144), max(issue_created_at#152), max(issue_closed_at#153)]
+Aggregate Attributes [3]: [max_by(issue_state#150, created_at#144)#248, max(issue_created_at#152)#250, max(issue_closed_at#153)#252]
+Results [6]: [repo_id#145L, issue_number#148, max_by(issue_state#150, created_at#144)#248 AS issue_state#249, max(issue_created_at#152)#250 AS issue_created_at#251, max(issue_closed_at#153)#252 AS issue_closed_at#253, true AS is_issue#254]
+
+(33) SortMergeJoin [codegen id : 8]
+Left keys [2]: [repo_id#3L, issue_number#69]
+Right keys [2]: [repo_id#145L, issue_number#148]
+Join type: LeftOuter
+Join condition: None
+
+(34) Project [codegen id : 8]
+Output [9]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, is_issue#254]
+Input [11]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134, repo_id#145L, issue_number#148, issue_state#249, issue_created_at#251, issue_closed_at#253, is_issue#254]
+
+(35) BatchScan lake.silver.pull_request_events
+Output [3]: [created_at#315, repo_id#316L, pr_number#319]
+lake.silver.pull_request_events (branch=null) [filters=created_at IS NOT NULL, created_at >= 1751328000000000, created_at < 1759276800000000, pr_number > 0, repo_id IS NOT NULL, pr_number IS NOT NULL, groupedBy=]
+
+(36) ColumnarToRow [codegen id : 9]
+Input [3]: [created_at#315, repo_id#316L, pr_number#319]
+
+(37) Filter [codegen id : 9]
+Input [3]: [created_at#315, repo_id#316L, pr_number#319]
+Condition : (((pr_number#319 > 0) AND isnotnull(repo_id#316L)) AND isnotnull(pr_number#319))
+
+(38) Project [codegen id : 9]
+Output [2]: [repo_id#316L, pr_number#319]
+Input [3]: [created_at#315, repo_id#316L, pr_number#319]
+
+(39) HashAggregate [codegen id : 9]
+Input [2]: [repo_id#316L, pr_number#319]
+Keys [2]: [repo_id#316L, pr_number#319]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [repo_id#316L, pr_number#319]
+
+(40) Exchange
+Input [2]: [repo_id#316L, pr_number#319]
+Arguments: hashpartitioning(repo_id#316L, pr_number#319, 128), ENSURE_REQUIREMENTS, [plan_id=275]
+
+(41) HashAggregate [codegen id : 10]
+Input [2]: [repo_id#316L, pr_number#319]
+Keys [2]: [repo_id#316L, pr_number#319]
+Functions: []
+Aggregate Attributes: []
+Results [3]: [repo_id#316L, pr_number#319 AS issue_number#299, true AS is_pr#300]
+
+(42) Sort [codegen id : 10]
+Input [3]: [repo_id#316L, issue_number#299, is_pr#300]
+Arguments: [repo_id#316L ASC NULLS FIRST, issue_number#299 ASC NULLS FIRST], false, 0
+
+(43) SortMergeJoin [codegen id : 11]
+Left keys [2]: [repo_id#3L, issue_number#69]
+Right keys [2]: [repo_id#316L, issue_number#299]
+Join type: LeftOuter
+Join condition: None
+
+(44) Project [codegen id : 11]
+Output [10]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, is_issue#254, is_pr#300]
+Input [12]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, is_issue#254, repo_id#316L, issue_number#299, is_pr#300]
+
+(45) Exchange
+Input [10]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, is_issue#254, is_pr#300]
+Arguments: hashpartitioning(repo_id#3L, pr_number#6, 128), ENSURE_REQUIREMENTS, [plan_id=284]
+
+(46) Sort [codegen id : 12]
+Input [10]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, is_issue#254, is_pr#300]
+Arguments: [repo_id#3L ASC NULLS FIRST, pr_number#6 ASC NULLS FIRST], false, 0
+
+(47) BatchScan lake.silver.pull_request_events
+Output [5]: [created_at#362, repo_id#363L, pr_number#366, merged#369, pr_merged_at#373]
+lake.silver.pull_request_events (branch=null) [filters=created_at IS NOT NULL, created_at >= 1751328000000000, created_at < 1759276800000000, repo_id IS NOT NULL, pr_number IS NOT NULL, groupedBy=]
+
+(48) ColumnarToRow [codegen id : 13]
+Input [5]: [created_at#362, repo_id#363L, pr_number#366, merged#369, pr_merged_at#373]
+
+(49) Filter [codegen id : 13]
+Input [5]: [created_at#362, repo_id#363L, pr_number#366, merged#369, pr_merged_at#373]
+Condition : (isnotnull(repo_id#363L) AND isnotnull(pr_number#366))
+
+(50) Project [codegen id : 13]
+Output [4]: [repo_id#363L, pr_number#366, merged#369, pr_merged_at#373]
+Input [5]: [created_at#362, repo_id#363L, pr_number#366, merged#369, pr_merged_at#373]
+
+(51) HashAggregate [codegen id : 13]
+Input [4]: [repo_id#363L, pr_number#366, merged#369, pr_merged_at#373]
+Keys [2]: [repo_id#363L, pr_number#366]
+Functions [2]: [partial_max(merged#369), partial_max(pr_merged_at#373)]
+Aggregate Attributes [2]: [max#509, max#510]
+Results [4]: [repo_id#363L, pr_number#366, max#511, max#512]
+
+(52) Exchange
+Input [4]: [repo_id#363L, pr_number#366, max#511, max#512]
+Arguments: hashpartitioning(repo_id#363L, pr_number#366, 128), ENSURE_REQUIREMENTS, [plan_id=295]
+
+(53) HashAggregate [codegen id : 14]
+Input [4]: [repo_id#363L, pr_number#366, max#511, max#512]
+Keys [2]: [repo_id#363L, pr_number#366]
+Functions [2]: [max(merged#369), max(pr_merged_at#373)]
+Aggregate Attributes [2]: [max(merged#369)#291, max(pr_merged_at#373)#293]
+Results [4]: [repo_id#363L, pr_number#366, max(merged#369)#291 AS pr_merged#292, max(pr_merged_at#373)#293 AS pr_merged_at#294]
+
+(54) Sort [codegen id : 14]
+Input [4]: [repo_id#363L, pr_number#366, pr_merged#292, pr_merged_at#294]
+Arguments: [repo_id#363L ASC NULLS FIRST, pr_number#366 ASC NULLS FIRST], false, 0
+
+(55) SortMergeJoin [codegen id : 15]
+Left keys [2]: [repo_id#3L, pr_number#6]
+Right keys [2]: [repo_id#363L, pr_number#366]
+Join type: LeftOuter
+Join condition: None
+
+(56) Project [codegen id : 15]
+Output [11]: [repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, CASE WHEN is_issue#254 THEN issue WHEN is_pr#300 THEN pull_request ELSE unobserved END AS target_kind#409]
+Input [14]: [repo_id#3L, issue_number#69, pr_number#6, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, is_issue#254, is_pr#300, repo_id#363L, pr_number#366, pr_merged#292, pr_merged_at#294]
+
+(57) Exchange
+Input [11]: [repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, target_kind#409]
+Arguments: hashpartitioning(repo_id#3L, 4), REPARTITION_BY_NUM, [plan_id=304]
+
+(58) Project [codegen id : 16]
+Output [11]: [repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, isnotnull(issue_state#249) AS issue_state#434, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, target_kind#409]
+Input [11]: [repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, issue_state#249, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, target_kind#409]
+
+(59) HashAggregate [codegen id : 16]
+Input [11]: [repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, issue_state#434, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, target_kind#409]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(cast(xxhash64(repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, issue_state#434, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, target_kind#409, 42) as decimal(38,0)))]
+Aggregate Attributes [3]: [count#491L, sum#492, isEmpty#493]
+Results [3]: [count#494L, sum#495, isEmpty#496]
+
+(60) Exchange
+Input [3]: [count#494L, sum#495, isEmpty#496]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=309]
+
+(61) HashAggregate [codegen id : 17]
+Input [3]: [count#494L, sum#495, isEmpty#496]
+Keys: []
+Functions [2]: [count(1), sum(cast(xxhash64(repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, issue_state#434, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, target_kind#409, 42) as decimal(38,0)))]
+Aggregate Attributes [2]: [count(1)#446L, sum(cast(xxhash64(repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, issue_state#434, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, target_kind#409, 42) as decimal(38,0)))#448]
+Results [2]: [count(1)#446L AS n#447L, sum(cast(xxhash64(repo_id#3L, pr_number#6, issue_number#69, sources#132, first_linked_at#134, issue_state#434, issue_created_at#251, issue_closed_at#253, pr_merged#292, pr_merged_at#294, target_kind#409, 42) as decimal(38,0)))#448 AS h#449]
+

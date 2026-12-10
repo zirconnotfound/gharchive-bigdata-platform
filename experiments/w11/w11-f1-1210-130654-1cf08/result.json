@@ -1,0 +1,59 @@
+{
+  "application": "w11-f1-1210-130654-1cf08",
+  "mode": "f1",
+  "state": "COMPLETED",
+  "valid": false,
+  "fault": null,
+  "result": {
+    "job": "exp-bench",
+    "workload": "wagg",
+    "source": "silver",
+    "layout": null,
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "executors": 3,
+    "app_id": "spark-cefa59ca4d8c40ad9d078a9a548690c7",
+    "executor_wait_s": 0.0,
+    "started_epoch": 1796908032.5875883,
+    "seconds": 89.487,
+    "result_rows": 19915156,
+    "fingerprint": "19176192364411936467641",
+    "metrics": {
+      "numTasks": 151,
+      "numFailedTasks": 0,
+      "inputBytes": 1173469966,
+      "inputRecords": 85280352,
+      "outputBytes": 0,
+      "shuffleReadBytes": 3421956761,
+      "shuffleWriteBytes": 3421956761,
+      "memoryBytesSpilled": 0,
+      "diskBytesSpilled": 0,
+      "executorRunTime": 432249,
+      "executorCpuTime": 362317870132,
+      "jvmGcTime": 6961,
+      "stages": 5,
+      "failed_stages": 0,
+      "longest_stage": {
+        "tasks": 92,
+        "run_ms": 210425,
+        "task_ms_p50_p95_max": [
+          1699.0,
+          10184.0,
+          11266.0
+        ],
+        "shuffle_read_p50_p95_max": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "executors_seen": 3,
+      "executor_peak_bytes": {
+        "JVMHeapMemory": 1185952376,
+        "ProcessTreeJVMRSSMemory": 1711890432,
+        "ProcessTreePythonRSSMemory": 0
+      }
+    }
+  },
+  "error": "Spark UI returned a non-JSON response before fault injection"
+}

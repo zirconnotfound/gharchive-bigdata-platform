@@ -24,6 +24,7 @@ make help          # individual steps
 | `superset/` | dashboard definitions and export |
 | `scripts/` | deployment, run and verification scripts |
 | `experiments/w10/` | recorded inputs for the W10 figures and the Trino reference benchmark |
+| `experiments/` | [W11 fault tolerance](experiments/fault-tolerance.md) and [Spark execution plan analysis](experiments/execution-plan-analysis.md) |
 | `docs/public/` | project documents |
 
 Experiment and profiling scripts write additional results locally under `experiments/` and `explore/output/`.

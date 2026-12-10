@@ -1,0 +1,110 @@
+{
+  "application": "w11-f5-1210-143727-dcbe6939",
+  "mode": "f5",
+  "valid": true,
+  "initial": {
+    "manifest": [
+      {
+        "object_key": "year=2025/month=07/day=07/2025-07-07-0.json.gz",
+        "status": "pending",
+        "attempts": 0,
+        "worker": null,
+        "lease_expired": false,
+        "bytes": null,
+        "sha256": null,
+        "events": null,
+        "last_error": null
+      }
+    ],
+    "objects": [],
+    "delete_markers": 0,
+    "versioning": "Enabled",
+    "production_rows": 552
+  },
+  "partial_bytes": 9437184,
+  "fault": {
+    "pod": "w11-f5-1210-143727-dcbe6939-lcmwh",
+    "partial_bytes": 9437184
+  },
+  "interrupted": {
+    "manifest": [
+      {
+        "object_key": "year=2025/month=07/day=07/2025-07-07-0.json.gz",
+        "status": "downloading",
+        "attempts": 1,
+        "worker": "w11-f5-1210-143727-dcbe6939-lcmwh",
+        "lease_expired": false,
+        "bytes": null,
+        "sha256": null,
+        "events": null,
+        "last_error": null
+      }
+    ],
+    "objects": [],
+    "delete_markers": 0,
+    "versioning": "Enabled",
+    "production_rows": 552
+  },
+  "recovered": {
+    "manifest": [
+      {
+        "object_key": "year=2025/month=07/day=07/2025-07-07-0.json.gz",
+        "status": "stored",
+        "attempts": 2,
+        "worker": "w11-f5-1210-143727-dcbe6939-recover-zmm84",
+        "lease_expired": false,
+        "bytes": 73766731,
+        "sha256": "debf991e2a8408a11a82fdf043db6928c9cfe57364174bb6830fc064b0e224f4",
+        "events": 143172,
+        "last_error": null
+      }
+    ],
+    "objects": [
+      {
+        "Key": "year=2025/month=07/day=07/2025-07-07-0.json.gz",
+        "VersionId": "671014a99e5649dd8a91172346781084",
+        "Size": 73766731,
+        "sha256": "debf991e2a8408a11a82fdf043db6928c9cfe57364174bb6830fc064b0e224f4",
+        "metadata": {
+          "events": "143172",
+          "sha256": "debf991e2a8408a11a82fdf043db6928c9cfe57364174bb6830fc064b0e224f4",
+          "source-url": "https://data.gharchive.org/2025-07-07-0.json.gz"
+        }
+      }
+    ],
+    "delete_markers": 0,
+    "versioning": "Enabled",
+    "production_rows": 552
+  },
+  "replayed": {
+    "manifest": [
+      {
+        "object_key": "year=2025/month=07/day=07/2025-07-07-0.json.gz",
+        "status": "stored",
+        "attempts": 2,
+        "worker": "w11-f5-1210-143727-dcbe6939-recover-zmm84",
+        "lease_expired": false,
+        "bytes": 73766731,
+        "sha256": "debf991e2a8408a11a82fdf043db6928c9cfe57364174bb6830fc064b0e224f4",
+        "events": 143172,
+        "last_error": null
+      }
+    ],
+    "objects": [
+      {
+        "Key": "year=2025/month=07/day=07/2025-07-07-0.json.gz",
+        "VersionId": "671014a99e5649dd8a91172346781084",
+        "Size": 73766731,
+        "sha256": "debf991e2a8408a11a82fdf043db6928c9cfe57364174bb6830fc064b0e224f4",
+        "metadata": {
+          "events": "143172",
+          "sha256": "debf991e2a8408a11a82fdf043db6928c9cfe57364174bb6830fc064b0e224f4",
+          "source-url": "https://data.gharchive.org/2025-07-07-0.json.gz"
+        }
+      }
+    ],
+    "delete_markers": 0,
+    "versioning": "Enabled",
+    "production_rows": 552
+  }
+}

@@ -1,0 +1,229 @@
+== Physical Plan ==
+AdaptiveSparkPlan (40)
++- == Final Plan ==
+   * HashAggregate (23)
+   +- ShuffleQueryStage (22), Statistics(sizeInBytes=720.0 B, rowCount=15)
+      +- Exchange (21)
+         +- * HashAggregate (20)
+            +- * Project (19)
+               +- Window (18)
+                  +- * Project (17)
+                     +- Window (16)
+                        +- * Sort (15)
+                           +- AQEShuffleRead (14)
+                              +- ShuffleQueryStage (13), Statistics(sizeInBytes=1928.8 MiB, rowCount=1.99E+7)
+                                 +- Exchange (12)
+                                    +- * Project (11)
+                                       +- SortAggregate (10)
+                                          +- * Sort (9)
+                                             +- AQEShuffleRead (8)
+                                                +- ShuffleQueryStage (7), Statistics(sizeInBytes=13.1 GiB, rowCount=2.85E+7)
+                                                   +- Exchange (6)
+                                                      +- SortAggregate (5)
+                                                         +- * Sort (4)
+                                                            +- * Project (3)
+                                                               +- * ColumnarToRow (2)
+                                                                  +- BatchScan lake.silver.events (1)
++- == Initial Plan ==
+   HashAggregate (39)
+   +- Exchange (38)
+      +- HashAggregate (37)
+         +- Project (36)
+            +- Window (35)
+               +- Project (34)
+                  +- Window (33)
+                     +- Sort (32)
+                        +- Exchange (31)
+                           +- Project (30)
+                              +- SortAggregate (29)
+                                 +- Sort (28)
+                                    +- Exchange (27)
+                                       +- SortAggregate (26)
+                                          +- Sort (25)
+                                             +- Project (24)
+                                                +- BatchScan lake.silver.events (1)
+
+
+(1) BatchScan lake.silver.events
+Output [6]: [event_type#1, created_at#2, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9]
+lake.silver.events (branch=null) [filters=created_at IS NOT NULL, created_at >= 1751328000000000, created_at < 1759276800000000, groupedBy=]
+
+(2) ColumnarToRow [codegen id : 1]
+Input [6]: [event_type#1, created_at#2, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9]
+
+(3) Project [codegen id : 1]
+Output [6]: [event_type#1, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9, cast(date_trunc(week, created_at#2, Some(UTC)) as date) AS _groupingexpression#504]
+Input [6]: [event_type#1, created_at#2, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9]
+
+(4) Sort [codegen id : 1]
+Input [6]: [event_type#1, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9, _groupingexpression#504]
+Arguments: [_groupingexpression#504 ASC NULLS FIRST, repo_id#8L ASC NULLS FIRST], false, 0
+
+(5) SortAggregate
+Input [6]: [event_type#1, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9, _groupingexpression#504]
+Keys [2]: [_groupingexpression#504, repo_id#8L]
+Functions [4]: [partial_max(repo_name#9), partial_count(1), partial_sum(cast((event_type#1 = WatchEvent) as int)), partial_approx_count_distinct(CASE WHEN (NOT is_bot#7 AND event_type#1 IN (PushEvent,PullRequestEvent,IssuesEvent,IssueCommentEvent,PullRequestReviewEvent,PullRequestReviewCommentEvent,CommitCommentEvent,GollumEvent,ReleaseEvent)) THEN actor_id#5L END, 0.05, 0, 0)]
+Aggregate Attributes [55]: [max#517, count#518L, sum#519L, MS[0]#232L, MS[1]#233L, MS[2]#234L, MS[3]#235L, MS[4]#236L, MS[5]#237L, MS[6]#238L, MS[7]#239L, MS[8]#240L, MS[9]#241L, MS[10]#242L, MS[11]#243L, MS[12]#244L, MS[13]#245L, MS[14]#246L, MS[15]#247L, MS[16]#248L, MS[17]#249L, MS[18]#250L, MS[19]#251L, MS[20]#252L, MS[21]#253L, MS[22]#254L, MS[23]#255L, MS[24]#256L, MS[25]#257L, MS[26]#258L, MS[27]#259L, MS[28]#260L, MS[29]#261L, MS[30]#262L, MS[31]#263L, MS[32]#264L, MS[33]#265L, MS[34]#266L, MS[35]#267L, MS[36]#268L, MS[37]#269L, MS[38]#270L, MS[39]#271L, MS[40]#272L, MS[41]#273L, MS[42]#274L, MS[43]#275L, MS[44]#276L, MS[45]#277L, MS[46]#278L, MS[47]#279L, MS[48]#280L, MS[49]#281L, MS[50]#282L, MS[51]#283L]
+Results [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+
+(6) Exchange
+Input [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+Arguments: hashpartitioning(_groupingexpression#504, repo_id#8L, 128), ENSURE_REQUIREMENTS, [plan_id=98]
+
+(7) ShuffleQueryStage
+Output [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+Arguments: 0
+
+(8) AQEShuffleRead
+Input [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+Arguments: coalesced
+
+(9) Sort [codegen id : 2]
+Input [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+Arguments: [_groupingexpression#504 ASC NULLS FIRST, repo_id#8L ASC NULLS FIRST], false, 0
+
+(10) SortAggregate
+Input [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+Keys [2]: [_groupingexpression#504, repo_id#8L]
+Functions [4]: [max(repo_name#9), count(1), sum(cast((event_type#1 = WatchEvent) as int)), approx_count_distinct(CASE WHEN (NOT is_bot#7 AND event_type#1 IN (PushEvent,PullRequestEvent,IssuesEvent,IssueCommentEvent,PullRequestReviewEvent,PullRequestReviewCommentEvent,CommitCommentEvent,GollumEvent,ReleaseEvent)) THEN actor_id#5L END, 0.05, 0, 0)]
+Aggregate Attributes [4]: [max(repo_name#9)#209, count(1)#211L, sum(cast((event_type#1 = WatchEvent) as int))#213L, approx_count_distinct(CASE WHEN (NOT is_bot#7 AND event_type#1 IN (PushEvent,PullRequestEvent,IssuesEvent,IssueCommentEvent,PullRequestReviewEvent,PullRequestReviewCommentEvent,CommitCommentEvent,GollumEvent,ReleaseEvent)) THEN actor_id#5L END, 0.05, 0, 0)#208L]
+Results [7]: [_groupingexpression#504 AS week_start#216, repo_id#8L, max(repo_name#9)#209 AS repo_name#210, count(1)#211L AS events#212L, sum(cast((event_type#1 = WatchEvent) as int))#213L AS stars#214L, approx_count_distinct(CASE WHEN (NOT is_bot#7 AND event_type#1 IN (PushEvent,PullRequestEvent,IssuesEvent,IssueCommentEvent,PullRequestReviewEvent,PullRequestReviewCommentEvent,CommitCommentEvent,GollumEvent,ReleaseEvent)) THEN actor_id#5L END, 0.05, 0, 0)#208L AS contributors#215L, cast((cast(datediff(_groupingexpression#504, 2025-06-30) as double) / 7.0) as int) AS week_idx#446]
+
+(11) Project [codegen id : 3]
+Output [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, (cast(stars#214L as double) * cast(stars#214L as double)) AS _w0#457]
+Input [7]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446]
+
+(12) Exchange
+Input [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457]
+Arguments: hashpartitioning(repo_id#8L, 128), ENSURE_REQUIREMENTS, [plan_id=186]
+
+(13) ShuffleQueryStage
+Output [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457]
+Arguments: 1
+
+(14) AQEShuffleRead
+Input [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457]
+Arguments: coalesced
+
+(15) Sort [codegen id : 4]
+Input [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457]
+Arguments: [repo_id#8L ASC NULLS FIRST, week_idx#446 ASC NULLS FIRST], false, 0
+
+(16) Window
+Input [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457]
+Arguments: [sum(stars#214L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we0#458L, sum(_w0#457) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we1#459, sum(stars#214L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we2#460L, sum(stars#214L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we3#461L, sum(stars#214L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we4#462L], [repo_id#8L], [week_idx#446 ASC NULLS FIRST]
+
+(17) Project [codegen id : 5]
+Output [9]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, ((cast(stars#214L as double) - (cast(coalesce(_we0#458L, 0) as double) / 4.0)) / greatest(SQRT(greatest(((coalesce(_we1#459, 0.0) / 4.0) - ((cast(coalesce(_we2#460L, 0) as double) / 4.0) * (cast(coalesce(_we3#461L, 0) as double) / 4.0))), 0.0)), SQRT((cast(coalesce(_we4#462L, 0) as double) / 4.0)), 1.0)) AS stars_z#456, (cast(contributors#215L as double) * cast(contributors#215L as double)) AS _w0#474]
+Input [13]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457, _we0#458L, _we1#459, _we2#460L, _we3#461L, _we4#462L]
+
+(18) Window
+Input [9]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, stars_z#456, _w0#474]
+Arguments: [sum(contributors#215L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we0#475L, sum(_w0#474) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we1#476, sum(contributors#215L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we2#477L, sum(contributors#215L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we3#478L, sum(contributors#215L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we4#479L], [repo_id#8L], [week_idx#446 ASC NULLS FIRST]
+
+(19) Project [codegen id : 6]
+Output [9]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, stars_z#456, ((cast(contributors#215L as double) - (cast(coalesce(_we0#475L, 0) as double) / 4.0)) / greatest(SQRT(greatest(((coalesce(_we1#476, 0.0) / 4.0) - ((cast(coalesce(_we2#477L, 0) as double) / 4.0) * (cast(coalesce(_we3#478L, 0) as double) / 4.0))), 0.0)), SQRT((cast(coalesce(_we4#479L, 0) as double) / 4.0)), 1.0)) AS contributors_z#473]
+Input [14]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, stars_z#456, _w0#474, _we0#475L, _we1#476, _we2#477L, _we3#478L, _we4#479L]
+
+(20) HashAggregate [codegen id : 6]
+Input [9]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, stars_z#456, contributors_z#473]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(cast(xxhash64(week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, round(stars_z#456, 6), round(contributors_z#473, 6), 42) as decimal(38,0)))]
+Aggregate Attributes [3]: [count#511L, sum#512, isEmpty#513]
+Results [3]: [count#514L, sum#515, isEmpty#516]
+
+(21) Exchange
+Input [3]: [count#514L, sum#515, isEmpty#516]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=269]
+
+(22) ShuffleQueryStage
+Output [3]: [count#514L, sum#515, isEmpty#516]
+Arguments: 2
+
+(23) HashAggregate [codegen id : 7]
+Input [3]: [count#514L, sum#515, isEmpty#516]
+Keys: []
+Functions [2]: [count(1), sum(cast(xxhash64(week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, round(stars_z#456, 6), round(contributors_z#473, 6), 42) as decimal(38,0)))]
+Aggregate Attributes [2]: [count(1)#489L, sum(cast(xxhash64(week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, round(stars_z#456, 6), round(contributors_z#473, 6), 42) as decimal(38,0)))#491]
+Results [2]: [count(1)#489L AS n#490L, sum(cast(xxhash64(week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, round(stars_z#456, 6), round(contributors_z#473, 6), 42) as decimal(38,0)))#491 AS h#492]
+
+(24) Project
+Output [6]: [event_type#1, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9, cast(date_trunc(week, created_at#2, Some(UTC)) as date) AS _groupingexpression#504]
+Input [6]: [event_type#1, created_at#2, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9]
+
+(25) Sort
+Input [6]: [event_type#1, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9, _groupingexpression#504]
+Arguments: [_groupingexpression#504 ASC NULLS FIRST, repo_id#8L ASC NULLS FIRST], false, 0
+
+(26) SortAggregate
+Input [6]: [event_type#1, actor_id#5L, is_bot#7, repo_id#8L, repo_name#9, _groupingexpression#504]
+Keys [2]: [_groupingexpression#504, repo_id#8L]
+Functions [4]: [partial_max(repo_name#9), partial_count(1), partial_sum(cast((event_type#1 = WatchEvent) as int)), partial_approx_count_distinct(CASE WHEN (NOT is_bot#7 AND event_type#1 IN (PushEvent,PullRequestEvent,IssuesEvent,IssueCommentEvent,PullRequestReviewEvent,PullRequestReviewCommentEvent,CommitCommentEvent,GollumEvent,ReleaseEvent)) THEN actor_id#5L END, 0.05, 0, 0)]
+Aggregate Attributes [55]: [max#517, count#518L, sum#519L, MS[0]#232L, MS[1]#233L, MS[2]#234L, MS[3]#235L, MS[4]#236L, MS[5]#237L, MS[6]#238L, MS[7]#239L, MS[8]#240L, MS[9]#241L, MS[10]#242L, MS[11]#243L, MS[12]#244L, MS[13]#245L, MS[14]#246L, MS[15]#247L, MS[16]#248L, MS[17]#249L, MS[18]#250L, MS[19]#251L, MS[20]#252L, MS[21]#253L, MS[22]#254L, MS[23]#255L, MS[24]#256L, MS[25]#257L, MS[26]#258L, MS[27]#259L, MS[28]#260L, MS[29]#261L, MS[30]#262L, MS[31]#263L, MS[32]#264L, MS[33]#265L, MS[34]#266L, MS[35]#267L, MS[36]#268L, MS[37]#269L, MS[38]#270L, MS[39]#271L, MS[40]#272L, MS[41]#273L, MS[42]#274L, MS[43]#275L, MS[44]#276L, MS[45]#277L, MS[46]#278L, MS[47]#279L, MS[48]#280L, MS[49]#281L, MS[50]#282L, MS[51]#283L]
+Results [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+
+(27) Exchange
+Input [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+Arguments: hashpartitioning(_groupingexpression#504, repo_id#8L, 128), ENSURE_REQUIREMENTS, [plan_id=43]
+
+(28) Sort
+Input [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+Arguments: [_groupingexpression#504 ASC NULLS FIRST, repo_id#8L ASC NULLS FIRST], false, 0
+
+(29) SortAggregate
+Input [57]: [_groupingexpression#504, repo_id#8L, max#520, count#521L, sum#522L, MS[0]#284L, MS[1]#285L, MS[2]#286L, MS[3]#287L, MS[4]#288L, MS[5]#289L, MS[6]#290L, MS[7]#291L, MS[8]#292L, MS[9]#293L, MS[10]#294L, MS[11]#295L, MS[12]#296L, MS[13]#297L, MS[14]#298L, MS[15]#299L, MS[16]#300L, MS[17]#301L, MS[18]#302L, MS[19]#303L, MS[20]#304L, MS[21]#305L, MS[22]#306L, MS[23]#307L, MS[24]#308L, MS[25]#309L, MS[26]#310L, MS[27]#311L, MS[28]#312L, MS[29]#313L, MS[30]#314L, MS[31]#315L, MS[32]#316L, MS[33]#317L, MS[34]#318L, MS[35]#319L, MS[36]#320L, MS[37]#321L, MS[38]#322L, MS[39]#323L, MS[40]#324L, MS[41]#325L, MS[42]#326L, MS[43]#327L, MS[44]#328L, MS[45]#329L, MS[46]#330L, MS[47]#331L, MS[48]#332L, MS[49]#333L, MS[50]#334L, MS[51]#335L]
+Keys [2]: [_groupingexpression#504, repo_id#8L]
+Functions [4]: [max(repo_name#9), count(1), sum(cast((event_type#1 = WatchEvent) as int)), approx_count_distinct(CASE WHEN (NOT is_bot#7 AND event_type#1 IN (PushEvent,PullRequestEvent,IssuesEvent,IssueCommentEvent,PullRequestReviewEvent,PullRequestReviewCommentEvent,CommitCommentEvent,GollumEvent,ReleaseEvent)) THEN actor_id#5L END, 0.05, 0, 0)]
+Aggregate Attributes [4]: [max(repo_name#9)#209, count(1)#211L, sum(cast((event_type#1 = WatchEvent) as int))#213L, approx_count_distinct(CASE WHEN (NOT is_bot#7 AND event_type#1 IN (PushEvent,PullRequestEvent,IssuesEvent,IssueCommentEvent,PullRequestReviewEvent,PullRequestReviewCommentEvent,CommitCommentEvent,GollumEvent,ReleaseEvent)) THEN actor_id#5L END, 0.05, 0, 0)#208L]
+Results [7]: [_groupingexpression#504 AS week_start#216, repo_id#8L, max(repo_name#9)#209 AS repo_name#210, count(1)#211L AS events#212L, sum(cast((event_type#1 = WatchEvent) as int))#213L AS stars#214L, approx_count_distinct(CASE WHEN (NOT is_bot#7 AND event_type#1 IN (PushEvent,PullRequestEvent,IssuesEvent,IssueCommentEvent,PullRequestReviewEvent,PullRequestReviewCommentEvent,CommitCommentEvent,GollumEvent,ReleaseEvent)) THEN actor_id#5L END, 0.05, 0, 0)#208L AS contributors#215L, cast((cast(datediff(_groupingexpression#504, 2025-06-30) as double) / 7.0) as int) AS week_idx#446]
+
+(30) Project
+Output [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, (cast(stars#214L as double) * cast(stars#214L as double)) AS _w0#457]
+Input [7]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446]
+
+(31) Exchange
+Input [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457]
+Arguments: hashpartitioning(repo_id#8L, 128), ENSURE_REQUIREMENTS, [plan_id=48]
+
+(32) Sort
+Input [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457]
+Arguments: [repo_id#8L ASC NULLS FIRST, week_idx#446 ASC NULLS FIRST], false, 0
+
+(33) Window
+Input [8]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457]
+Arguments: [sum(stars#214L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we0#458L, sum(_w0#457) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we1#459, sum(stars#214L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we2#460L, sum(stars#214L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we3#461L, sum(stars#214L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we4#462L], [repo_id#8L], [week_idx#446 ASC NULLS FIRST]
+
+(34) Project
+Output [9]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, ((cast(stars#214L as double) - (cast(coalesce(_we0#458L, 0) as double) / 4.0)) / greatest(SQRT(greatest(((coalesce(_we1#459, 0.0) / 4.0) - ((cast(coalesce(_we2#460L, 0) as double) / 4.0) * (cast(coalesce(_we3#461L, 0) as double) / 4.0))), 0.0)), SQRT((cast(coalesce(_we4#462L, 0) as double) / 4.0)), 1.0)) AS stars_z#456, (cast(contributors#215L as double) * cast(contributors#215L as double)) AS _w0#474]
+Input [13]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, _w0#457, _we0#458L, _we1#459, _we2#460L, _we3#461L, _we4#462L]
+
+(35) Window
+Input [9]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, stars_z#456, _w0#474]
+Arguments: [sum(contributors#215L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we0#475L, sum(_w0#474) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we1#476, sum(contributors#215L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we2#477L, sum(contributors#215L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we3#478L, sum(contributors#215L) windowspecdefinition(repo_id#8L, week_idx#446 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -4, -1)) AS _we4#479L], [repo_id#8L], [week_idx#446 ASC NULLS FIRST]
+
+(36) Project
+Output [9]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, stars_z#456, ((cast(contributors#215L as double) - (cast(coalesce(_we0#475L, 0) as double) / 4.0)) / greatest(SQRT(greatest(((coalesce(_we1#476, 0.0) / 4.0) - ((cast(coalesce(_we2#477L, 0) as double) / 4.0) * (cast(coalesce(_we3#478L, 0) as double) / 4.0))), 0.0)), SQRT((cast(coalesce(_we4#479L, 0) as double) / 4.0)), 1.0)) AS contributors_z#473]
+Input [14]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, stars_z#456, _w0#474, _we0#475L, _we1#476, _we2#477L, _we3#478L, _we4#479L]
+
+(37) HashAggregate
+Input [9]: [week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, stars_z#456, contributors_z#473]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(cast(xxhash64(week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, round(stars_z#456, 6), round(contributors_z#473, 6), 42) as decimal(38,0)))]
+Aggregate Attributes [3]: [count#511L, sum#512, isEmpty#513]
+Results [3]: [count#514L, sum#515, isEmpty#516]
+
+(38) Exchange
+Input [3]: [count#514L, sum#515, isEmpty#516]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=56]
+
+(39) HashAggregate
+Input [3]: [count#514L, sum#515, isEmpty#516]
+Keys: []
+Functions [2]: [count(1), sum(cast(xxhash64(week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, round(stars_z#456, 6), round(contributors_z#473, 6), 42) as decimal(38,0)))]
+Aggregate Attributes [2]: [count(1)#489L, sum(cast(xxhash64(week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, round(stars_z#456, 6), round(contributors_z#473, 6), 42) as decimal(38,0)))#491]
+Results [2]: [count(1)#489L AS n#490L, sum(cast(xxhash64(week_start#216, repo_id#8L, repo_name#210, events#212L, stars#214L, contributors#215L, week_idx#446, round(stars_z#456, 6), round(contributors_z#473, 6), 42) as decimal(38,0)))#491 AS h#492]
+
+(40) AdaptiveSparkPlan
+Output [2]: [n#490L, h#492]
+Arguments: isFinalPlan=true
+

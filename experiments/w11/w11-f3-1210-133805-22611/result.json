@@ -1,0 +1,234 @@
+{
+  "application": "w11-f3-1210-133805-22611",
+  "mode": "f3",
+  "baseline": {
+    "config": "E4/parse/8d-x3-disk",
+    "rows": 7382525,
+    "fingerprint": "747f5f2475c05b65",
+    "median_s": 359.621,
+    "range_s": [
+      310.328,
+      499.736
+    ]
+  },
+  "fault": {
+    "pod": "w11-f3-1210-133805-22611-write-driver",
+    "stage": 85,
+    "stage_name": "overwritePartitions at NativeMethodAccessorImpl.java:0",
+    "batches_committed": 1
+  },
+  "write_state": "FAILED",
+  "valid": true,
+  "inspect_state": "COMPLETED",
+  "tables_after_fault": {
+    "events": {
+      "rows": 1886685,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:31.156000",
+          "operation": "overwrite",
+          "total_records": 1886685,
+          "added_records": 1886685
+        }
+      ],
+      "dates": [
+        "2025-07-07",
+        "2025-07-08"
+      ]
+    },
+    "push_events": {
+      "rows": 1132256,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:45.107000",
+          "operation": "overwrite",
+          "total_records": 1132256,
+          "added_records": 1132256
+        }
+      ]
+    },
+    "pull_request_events": {
+      "rows": 140644,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:49.460000",
+          "operation": "overwrite",
+          "total_records": 140644,
+          "added_records": 140644
+        }
+      ]
+    },
+    "issues_events": {
+      "rows": 36511,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:50.962000",
+          "operation": "overwrite",
+          "total_records": 36511,
+          "added_records": 36511
+        }
+      ]
+    },
+    "issue_comment_events": {
+      "rows": 86542,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:52.944000",
+          "operation": "overwrite",
+          "total_records": 86542,
+          "added_records": 86542
+        }
+      ]
+    },
+    "pr_review_events": {
+      "rows": 81970,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:54.334000",
+          "operation": "overwrite",
+          "total_records": 81970,
+          "added_records": 81970
+        }
+      ]
+    },
+    "fork_events": {
+      "rows": 16865,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:55.701000",
+          "operation": "overwrite",
+          "total_records": 16865,
+          "added_records": 16865
+        }
+      ]
+    },
+    "ref_events": {
+      "rows": 293776,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:57.730000",
+          "operation": "overwrite",
+          "total_records": 293776,
+          "added_records": 293776
+        }
+      ]
+    },
+    "release_events": {
+      "rows": 10698,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:40:58.925000",
+          "operation": "overwrite",
+          "total_records": 10698,
+          "added_records": 10698
+        }
+      ]
+    },
+    "misc_events": {
+      "rows": 15206,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:41:00.045000",
+          "operation": "overwrite",
+          "total_records": 15206,
+          "added_records": 15206
+        }
+      ]
+    },
+    "dq_batches": {
+      "rows": 1,
+      "snapshots": [
+        {
+          "committed_at": "2026-12-10 13:41:01.867000",
+          "operation": "append",
+          "total_records": 1,
+          "added_records": 1
+        }
+      ]
+    }
+  },
+  "consistent": {
+    "events": true,
+    "push_events": true,
+    "pull_request_events": true,
+    "issues_events": true,
+    "issue_comment_events": true,
+    "pr_review_events": true,
+    "fork_events": true,
+    "ref_events": true,
+    "release_events": true,
+    "misc_events": true,
+    "dq_batches": true
+  },
+  "rerun_state": "COMPLETED",
+  "result": {
+    "job": "exp-bench",
+    "workload": "parse",
+    "source": "silver",
+    "layout": null,
+    "start": "2025-07-07",
+    "end": "2025-07-14",
+    "executors": 3,
+    "app_id": "spark-22890420f6504272914690b2735fb4ec",
+    "executor_wait_s": 0.0,
+    "started_epoch": 1796910226.0440524,
+    "seconds": 491.958,
+    "files": 48,
+    "raw_rows": 7382525,
+    "result_rows": 7382525,
+    "batches": 4,
+    "parse_cache": "disk",
+    "phase_s": {
+      "parse_s": 162.8,
+      "dedup_s": 163.4,
+      "write_events_s": 61.0,
+      "write_push_events_s": 42.5,
+      "write_pull_request_events_s": 9.8,
+      "write_issues_events_s": 5.0,
+      "write_issue_comment_events_s": 5.1,
+      "write_pr_review_events_s": 4.6,
+      "write_fork_events_s": 4.2,
+      "write_ref_events_s": 7.8,
+      "write_release_events_s": 4.2,
+      "write_misc_events_s": 5.1
+    },
+    "fingerprint": "747f5f2475c05b65",
+    "metrics": {
+      "numTasks": 2533,
+      "numFailedTasks": 0,
+      "inputBytes": 36173562893,
+      "inputRecords": 7396268,
+      "outputBytes": 544402660,
+      "shuffleReadBytes": 3297567876,
+      "shuffleWriteBytes": 3297567876,
+      "memoryBytesSpilled": 1761606000,
+      "diskBytesSpilled": 402643702,
+      "executorRunTime": 1784706,
+      "executorCpuTime": 1574546025431,
+      "jvmGcTime": 26819,
+      "stages": 116,
+      "failed_stages": 0,
+      "longest_stage": {
+        "tasks": 8,
+        "run_ms": 201551,
+        "task_ms_p50_p95_max": [
+          24243.0,
+          33675.0,
+          33675.0
+        ],
+        "shuffle_read_p50_p95_max": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "executors_seen": 3,
+      "executor_peak_bytes": {
+        "JVMHeapMemory": 1221678672,
+        "ProcessTreeJVMRSSMemory": 1956024320,
+        "ProcessTreePythonRSSMemory": 113688576
+      }
+    }
+  },
+  "fingerprint_match": true
+}

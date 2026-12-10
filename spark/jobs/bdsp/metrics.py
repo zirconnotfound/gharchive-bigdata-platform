@@ -31,6 +31,25 @@ def stage_ids(spark) -> set[int]:
     return {s["stageId"] for s in _get(spark, "stages")}
 
 
+def stage_profiles(spark, before: set[int]) -> list[dict]:
+    """Per-attempt measurements for analysing the executed plan after timing."""
+    profiles = []
+    for stage in _get(spark, "stages"):
+        if stage["stageId"] in before or stage["status"] not in ("COMPLETE", "FAILED"):
+            continue
+        sid, attempt = stage["stageId"], stage["attemptId"]
+        profile = {key: stage.get(key) for key in (
+            "stageId", "attemptId", "name", "status", "numTasks", "numFailedTasks",
+            "shuffleReadBytes", "shuffleWriteBytes", "diskBytesSpilled",
+        )}
+        if stage["status"] == "COMPLETE" and stage.get("numCompleteTasks", 0):
+            summary = _get(spark, f"stages/{sid}/{attempt}/taskSummary?quantiles=0.5,0.95,1.0")
+            profile["task_ms_p50_p95_max"] = summary.get("executorRunTime")
+            profile["shuffle_read_p50_p95_max"] = summary.get("shuffleReadMetrics", {}).get("readBytes")
+        profiles.append(profile)
+    return profiles
+
+
 def collect(spark, before: set[int]) -> dict:
     """Totals over the stages created after `before`, task-time spread of the longest stage, executor peaks."""
     time.sleep(3)  # the status store is updated asynchronously by the listener bus
