@@ -123,6 +123,7 @@
     \item \textbf{Chọn kỳ:} từ 10/2025 nguồn cắt bớt nội dung sự kiện (ví dụ PushEvent mất thông tin commit).
     \item \textbf{Lấy mẫu 6 giờ mỗi ngày}, cách đều 4 giờ, xoay vòng: chuỗi ngày liên tục, đủ 24 giờ sau 4 ngày.
     \item Toàn bộ 3 tháng là khoảng 178 GB nén, vượt giới hạn lưu trữ của máy dùng cho đề tài.
+    \item Tháng 06/2025 được tải thêm \textbf{chỉ cho thí nghiệm quy mô} (112,3 triệu sự kiện), không dùng cho phân tích.
   \end{itemize}
   \takeaway{Mọi số đếm trong bài là số quan sát được trong các giờ được lấy mẫu.}
 \end{frame}
@@ -398,11 +399,19 @@
       85,3 triệu & 3.943 & 88,9 & 5,38\\
       \bottomrule
     \end{tabular}}
-    \begin{itemize}\small
-      \item Phân tích cú pháp tăng gần tuyến tính: 8,1 lần thời gian cho 8,4 lần dữ liệu
-      \item Toàn kỳ: shuffle 38 GB, tràn đĩa 5,5 GB
-      \item Thêm tháng 06 (112,3 triệu), đo cùng phiên với 85,3 triệu: tổng hợp tuần 81 $\to$ 87 s (khoảng đo chồng lấn), Trino 4,9 $\to$ 5,6 s
-    \end{itemize}
+    \\
+    {\scriptsize Phân tích cú pháp gần tuyến tính: 8,1 lần thời gian cho 8,4 lần dữ liệu.}\\[1mm]
+    {\small\textbf{Trên 100 triệu}} {\scriptsize (thêm tháng 06/2025, phiên đo riêng)}\\
+    {\scriptsize
+    \begin{tabular}{rrr}
+      \toprule
+      Sự kiện & Tổng hợp tuần & Trino\\
+      \midrule
+      85,3 triệu & 81,4 & 4,90\\
+      \textbf{112,3 triệu} & \textbf{87,0} & \textbf{5,64}\\
+      \bottomrule
+    \end{tabular}\\[0.5mm]
+    Tổng hợp tuần: khoảng đo hai mốc chồng lấn.}
     \column{0.45\textwidth}
     \centering
     \begin{tikzpicture}
@@ -419,8 +428,7 @@
       \end{axis}
     \end{tikzpicture}
   \end{columns}
-  \takeaway{Tăng tốc dưới tuyến tính: các executor chia sẻ CPU, bộ nhớ, đĩa của một máy vật lý; tệp gzip không
-  chia nhỏ được.}
+  \takeaway{Tăng tốc dưới tuyến tính: executor chia sẻ một máy vật lý; tệp gzip không chia nhỏ được.}
 \end{frame}
 
 % ---------------------------------------------------------------- fault tolerance
