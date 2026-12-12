@@ -1,0 +1,47 @@
+\appendix
+\titleformat{\chapter}[display]{\normalfont\Large\bfseries\centering}{PHỤ LỤC \thechapter}{6pt}{\Large\MakeUppercase}
+\chapter{Triển khai và tái lập}
+
+\section{Yêu cầu}
+Windows 11 với WSL2 (Debian 13, systemd), tối thiểu 16\,GB RAM, 12 CPU logic và 80\,GB đĩa trống; máy ảo được cấp 12\,GB RAM, 12 CPU và 16\,GB swap. Trong Debian cần Docker Engine, \code{kubectl}, \code{k3d} và \code{helm}.
+
+\begin{table}[H]
+\centering
+\caption{Phiên bản phần mềm}
+\small
+\begin{tabular}{ll@{\hskip 1.5cm}ll}
+\toprule
+k3s & 1.35.10 & Apache Spark & 3.5.9\\
+k3d & 5.8.3 & Apache Iceberg & 1.10.2\\
+Helm & 3.22.1 & Spark Operator & 2.1.1\\
+SeaweedFS & 4.53 & Trino & 484\\
+PostgreSQL & 17 & Apache Superset & 6.1.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Chạy toàn bộ luồng}
+Từ thư mục gốc của kho mã:
+{\small
+\begin{verbatim}
+make demo                      # 14 ngày đầu (84 tệp, 6,2 GB)
+make demo DEMO_END=2025-09-30  # toàn bộ dữ liệu
+make help                      # các bước riêng lẻ
+\end{verbatim}
+}
+
+Các bước gồm: tạo cluster, triển khai lưu trữ và Spark Operator, tải dữ liệu, dựng và kiểm tra silver, dựng và kiểm tra gold, khởi động phục vụ và kiểm tra dashboard. Mỗi bước chạy lại được an toàn. Lượt đo với 14 ngày trên cluster đã có sẵn dữ liệu và image mất khoảng 35 phút: tinh chế silver 726 s, dựng gold 897 s, 28/28 phép đối soát đạt.
+
+\chapter*{Tài liệu tham khảo}
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\begin{enumerate}[label={[\arabic*]}]
+  \item GH Archive. \url{https://www.gharchive.org}
+  \item GitHub. GitHub event types. \url{https://docs.github.com/en/rest/using-the-rest-api/github-event-types}
+  \item Apache Spark 3.5 Documentation. \url{https://spark.apache.org/docs/3.5.9/}
+  \item Apache Iceberg Documentation. \url{https://iceberg.apache.org/docs/latest/}
+  \item Trino Documentation. \url{https://trino.io/docs/current/}
+  \item SeaweedFS. \url{https://github.com/seaweedfs/seaweedfs}
+  \item Apache Superset Documentation. \url{https://superset.apache.org/docs/intro}
+  \item Kubeflow Spark Operator. \url{https://github.com/kubeflow/spark-operator}
+  \item k3d. \url{https://k3d.io}
+\end{enumerate}

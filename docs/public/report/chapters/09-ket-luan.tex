@@ -1,0 +1,28 @@
+\chapter{Kết luận và hướng phát triển}
+
+\section{Kết quả đạt được}
+\begin{itemize}
+  \item Hệ thống phân tán chạy trên Kubernetes, đi đủ chuỗi từ tải dữ liệu đến dashboard.
+  \item 552 tệp (44,56\,GB) được thu nhận và tinh chế thành 85.280.352 sự kiện duy nhất; lớp silver nhỏ hơn dữ liệu gốc đã nén 6,9 lần.
+  \item Trả lời bảy câu hỏi phân tích bằng 15 bảng gold và định nghĩa một chỉ số phát triển cộng đồng.
+  \item Định dạng cột giảm lượng đọc hơn ba bậc độ lớn ở truy vấn đếm; bố cục bucket giảm độ trễ truy vấn một kho mã từ 1,14 xuống 0,26 s.
+  \item Tăng tốc đạt 1,60 đến 1,70 lần với 3 executor trên một máy vật lý.
+  \item Năm kịch bản lỗi đều phục hồi về kết quả đúng.
+\end{itemize}
+
+\section{Hạn chế}
+\begin{itemize}
+  \item Dữ liệu chỉ gồm 25\,\% số giờ: tài khoản hiếm và hoạt động ngắn bị quan sát thiếu; số đếm duy nhất không tỷ lệ tuyến tính với tỷ lệ lấy mẫu.
+  \item Ba tháng quan sát không tách được tính mùa vụ khỏi xu hướng.
+  \item Nhận diện bot chỉ dựa vào hậu tố \code{[bot]}; một số tài khoản tự động không mang hậu tố này.
+  \item Mọi nút nằm trên một máy; dịch vụ lưu trữ chạy một bản, không có dự phòng.
+  \item Thí nghiệm chịu lỗi và kế hoạch thực thi mỗi cấu hình đo một lần.
+\end{itemize}
+
+\section{Hướng phát triển}
+\begin{itemize}
+  \item Triển khai trên nhiều máy vật lý, sao lưu cho kho đối tượng và thử lỗi lưu trữ, mạng.
+  \item Lặp lại các thí nghiệm chịu lỗi để định lượng chi phí phục hồi.
+  \item Nạp tăng dần theo giờ và theo dõi thay đổi lược đồ tự động.
+  \item Mở rộng kỳ dữ liệu và tỷ lệ lấy mẫu để tách yếu tố mùa vụ.
+\end{itemize}

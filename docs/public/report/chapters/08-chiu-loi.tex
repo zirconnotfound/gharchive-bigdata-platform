@@ -1,0 +1,102 @@
+\chapter{Chịu lỗi và kế hoạch thực thi}
+
+\section{Phương pháp tiêm lỗi}
+Năm lỗi được tiêm khi công việc đang chạy. Kết quả được coi là đúng khi số dòng và dấu vân tay trùng với lượt tham chiếu không lỗi. Mỗi kịch bản có một lượt được chấp nhận (lỗi đã được tiêm và quan sát được), nên thời gian mang tính mô tả.
+
+\begin{table}[H]
+\centering
+\caption{Kịch bản tiêm lỗi và kết quả}
+\small
+\begin{tabularx}{\textwidth}{L{2.6cm}L{3.8cm}YL{2.1cm}}
+\toprule
+\textbf{Lỗi} & \textbf{Thời điểm tiêm} & \textbf{Phục hồi} & \textbf{Kết quả}\\
+\midrule
+Xoá pod executor & 60/92 task của stage shuffle-map & Tính lại task shuffle đã mất; executor thay thế sau 17,9 s & Đúng\\
+Dừng nút tính toán & 60/92 task của stage shuffle-map & Loại executor sau thời hạn heartbeat; hai executor còn lại hoàn thành & Đúng\\
+Xoá driver Spark & Đang ghi lô thứ hai vào Iceberg & Ứng dụng thất bại; lượt chạy mới hoàn thành trên các bảng hiện có & Đúng\\
+Xoá worker Trino & 52/139 split của truy vấn xếp hạng & Truy vấn lỗi; gửi lại khi đủ 2 worker & Đúng\\
+Treo pod tải dữ liệu & Đã ghi 9\,MiB của một tệp & Job mới nhận lại việc khi hết thời hạn thuê & Một phiên bản\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Số liệu phục hồi}
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Kịch bản} & \textbf{Thời gian khi có lỗi (s)} & \textbf{Lượt task lỗi} & \textbf{Stage lỗi}\\
+\midrule
+Tổng hợp tuần không lỗi (đối chiếu) & 142,6 & 0 & 0\\
+Xoá executor & 150,3 & 26 & 0\\
+Dừng nút & 261,7 & 23 & 0\\
+Xoá driver, lượt chạy lại & 492,0 & 0 & 0\\
+Xoá worker Trino: lỗi / gửi lại & 69,8 / 14,5 & -- & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Diễn giải}
+\begin{itemize}
+  \item \textbf{Mất executor:} dữ liệu shuffle của executor bị mất nên Spark gửi lại 24 task đã hoàn thành trong cùng lần thử của stage; lượng shuffle ghi tăng từ 3,42 lên 3,81\,GB.
+  \item \textbf{Mất nút:} driver chỉ loại executor sau 141,9 s không nhận được heartbeat (ngưỡng 120 s), lâu hơn nhiều so với phát hiện một pod bị xoá. Không có executor thay thế trong lượt chạy; nút trở lại \code{Ready} khoảng 7 s sau khi khởi động. Ở kịch bản này driver được đặt trên nút khác với nút bị dừng.
+  \item \textbf{Mất driver:} cả 11 bảng có đúng số dòng của snapshot đã commit; bảng sự kiện chỉ chứa lô đầu (1.886.685 dòng), không có dữ liệu ghi dở. Commit của Iceberg nguyên tử theo từng bảng, nên các bảng của cùng một lô có thể lệch nhau cho đến khi chạy lại ghi đè đúng các phân vùng.
+  \item \textbf{Mất worker Trino:} trong cấu hình này Trino không thử lại task; coordinator thử hỏi trạng thái khoảng 60 s rồi báo lỗi. Truy vấn chỉ đọc nên gửi lại là đủ.
+  \item \textbf{Mất pod tải dữ liệu:} không có đối tượng dở dang trong bucket; công việc được nhận lại sau 59 s. Đối tượng lưu được (73.766.731 byte, 143.172 sự kiện) có SHA-256 trùng manifest; chạy thêm một Job không tạo phiên bản mới.
+\end{itemize}
+
+Thử nghiệm chỉ gây lỗi cho tính toán trên một máy vật lý; không mô phỏng phân mảnh mạng, mất đĩa hay lỗi dịch vụ lưu trữ. Ba lượt tổng hợp tuần cùng phiên không tiêm lỗi mất từ 89,5 đến 142,6 s, rộng hơn chênh lệch 7,7 s giữa lượt xoá executor và lượt đối chiếu, nên chưa định lượng được chi phí phục hồi.
+
+\section{Kế hoạch thực thi}
+Hai công việc tốn kém được phân tích: tổng hợp tuần theo kho mã và nối issue với pull request. Spark dùng 3 executor và 128 phân vùng shuffle; mỗi biến thể chạy một lần.
+
+\begin{table}[H]
+\centering
+\caption{Số liệu các biến thể kế hoạch}
+\small
+\begin{tabularx}{\textwidth}{Yrrrrr}
+\toprule
+\textbf{Biến thể} & \textbf{Giây} & \textbf{Stage} & \textbf{Task} & \textbf{Shuffle đọc (GB)} & \textbf{Tràn đĩa (GB)}\\
+\midrule
+Tổng hợp tuần, bật AQE & 98,7 & 5 & 151 & 3,422 & 0\\
+Tổng hợp tuần, tắt AQE & 99,5 & 5 & 477 & 3,467 & 0\\
+Tổng hợp tuần, rải khoá 8 phần & 137,2 & 6 & 178 & 4,720 & 0\\
+Tổng hợp tuần, đếm xấp xỉ & 140,4 & 4 & 134 & 2,322 & 1,077\\
+Nối issue--PR, bật AQE & 35,5 & 9 & 161 & 0,244 & 0\\
+Nối issue--PR, tắt AQE & 37,9 & 9 & 527 & 0,249 & 0\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Chi phí chi phối}
+Kế hoạch của công việc tổng hợp tuần, đọc từ phép quét trở lên:
+\begin{verbatim}
+BatchScan silver.events            6 cột, lọc theo ngày
+  Project, Sort, SortAggregate
+Exchange   khử trùng người đóng góp   (2,7 GiB, 33,6 triệu dòng)
+  AQEShuffleRead, Sort, SortAggregate
+Exchange   tổng theo tuần và kho mã   (1,9 GiB, 24,5 triệu dòng)
+  AQEShuffleRead, Sort, SortAggregate
+Exchange   chia lại theo kho mã       (1,9 GiB, 19,9 triệu dòng)
+  AQEShuffleRead, Sort, Window, Window, HashAggregate
+Exchange (một phân vùng), HashAggregate
+\end{verbatim}
+Ba phép trao đổi dữ liệu lớn tồn tại vì đếm duy nhất chính xác cần các dòng cùng khoá ở một nơi, còn hàm cửa sổ cần mọi tuần của một kho mã nằm cùng nhau.
+
+\subsection{Độ lệch dữ liệu và AQE}
+\begin{itemize}
+  \item Các phân vùng shuffle cân bằng về số byte (lớn nhất so với trung vị khoảng 1,00). Chênh lệch thời gian task lớn nhất nằm ở stage đọc đầu vào: tối đa 10,5 s so với trung vị 1,9 s.
+  \item Dù 1\,\% kho mã đứng đầu chiếm 45,6\,\% sự kiện, với 128 phân vùng sự tập trung này không tạo phân vùng lệch.
+  \item AQE gộp phân vùng (128 xuống 26, 16 và 16), giảm số task từ 477 còn 151 nhưng thời gian gần như không đổi. Cơ chế tách phân vùng lệch không được kích hoạt.
+  \item Ở phép nối, cả hai cấu hình dùng ba phép sort-merge join ngoài trái; AQE chỉ gộp phân vùng. Hai lượt cho cùng 147.097 dòng, khớp bảng đã lưu.
+\end{itemize}
+
+\subsection{Rải khoá và đếm xấp xỉ}
+\begin{itemize}
+  \item Rải mỗi người đóng góp vào một trong 8 phần rồi cộng các số đếm rời nhau cho kết quả trùng khít bản gốc, nhưng thêm một stage, tăng shuffle đọc lên 4,720\,GB và mất 137,2 s. Phân vùng vốn đã cân bằng nên không có độ lệch để khắc phục.
+  \item \code{approx_count_distinct} (độ lệch chuẩn mục tiêu 0,05) bớt một stage và giảm shuffle đọc còn 2,322\,GB, nhưng tràn đĩa 1,077\,GB và mất 140,4 s.
+  \item Sai số: 9.704 trên 19.915.156 nhóm (0,049\,\%) có số đếm khác; sai số tương đối trung bình 0,0123\,\%, lớn nhất 50\,\%.
+\end{itemize}
+
+Các lượt đo này không cho lý do để thay cách đếm chính xác không rải khoá: không biến thể nào nhanh hơn, và đếm xấp xỉ còn làm đổi một phần kết quả.

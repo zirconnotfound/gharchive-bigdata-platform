@@ -1,0 +1,106 @@
+% Final technical report. Compile with XeLaTeX: latexmk -xelatex main.tex
+\documentclass[a4paper,12pt]{report}
+
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmonofont{texgyrecursor}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic, Scale=0.95]
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+
+\usepackage[left=3cm, right=2cm, top=2.5cm, bottom=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\usepackage{booktabs, array, tabularx, longtable}
+\usepackage{caption}
+\captionsetup{font=small, labelfont=bf}
+\usepackage{float}
+\usepackage{enumitem}
+\setlist{nosep, left=0.8cm}
+\usepackage{titlesec}
+\titleformat{\chapter}[display]{\normalfont\Large\bfseries\centering}{CHƯƠNG \thechapter}{6pt}{\Large\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small IT4931 -- Lưu trữ và xử lý dữ liệu lớn}
+\rhead{\small Nền tảng dữ liệu lớn GH Archive}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{15pt}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18,
+  /pgf/number format/use comma,
+  /pgf/number format/1000 sep={.}}
+\usepackage{xurl}
+\usepackage[hidelinks, bookmarksnumbered]{hyperref}
+% \nolinkurl, not \path: TikZ redefines \path inside pictures.
+\newcommand{\code}{\nolinkurl}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.15}
+
+% Cover page fields; a line is printed only when its field is not empty.
+\newcommand*{\giangvien}{}
+\newcommand*{\malop}{}
+\newcommand{\sinhvien}{Nguyễn Công Sơn}
+\newcommand{\mssv}{20230061}
+
+\begin{document}
+
+\begin{titlepage}
+\begin{center}
+  \large\textbf{ĐẠI HỌC BÁCH KHOA HÀ NỘI}\\[0.2cm]
+  \large\textbf{TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}\\[1cm]
+  \includegraphics[width=.62\textwidth]{images/hust-soict.png}
+  \vfill
+  \rule{\textwidth}{0.5mm}\\[0.4cm]
+  {\huge\textbf{BÁO CÁO BÀI TẬP LỚN}}\\[0.8cm]
+  {\Large\textbf{Đề tài: Khai phá hệ sinh thái mã nguồn mở toàn cầu\\[0.2cm]
+  Nền tảng xử lý dữ liệu lớn trên GH Archive}}\\[0.3cm]
+  \rule{\textwidth}{0.5mm}
+  \vfill
+  {\Large\textbf{Học phần: Lưu trữ và xử lý dữ liệu lớn}}\\[0.3cm]
+  {\large\textbf{Mã học phần: IT4931}\ifx\malop\empty\else{} -- \textbf{Mã lớp: \malop}\fi}
+  \vfill
+  \begin{tabular}{ll}
+    \ifx\giangvien\empty\else \textbf{Giảng viên hướng dẫn:} & \giangvien\\[0.2cm]\fi
+    \textbf{Sinh viên thực hiện:} & \sinhvien\\
+    \textbf{Mã số sinh viên:} & \mssv
+  \end{tabular}
+  \vfill
+  {\large\textbf{Hà Nội, tháng 12 năm 2026}}
+\end{center}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/01-gioi-thieu}
+\input{chapters/02-kien-truc}
+\input{chapters/03-du-lieu}
+\input{chapters/04-mo-hinh}
+\input{chapters/05-phan-tich}
+\input{chapters/06-phuc-vu}
+\input{chapters/07-thi-nghiem}
+\input{chapters/08-chiu-loi}
+\input{chapters/09-ket-luan}
+\input{chapters/phu-luc}
+
+\end{document}

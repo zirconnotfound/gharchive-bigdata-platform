@@ -1,0 +1,193 @@
+\chapter{Thí nghiệm lưu trữ, phân vùng và khả năng mở rộng}
+
+\section{Phương pháp chung}
+\begin{itemize}
+  \item Cluster một nút điều khiển, ba nút tính toán trên một máy; mỗi executor Spark có 2 vCPU.
+  \item Mỗi cấu hình có ba lượt đo; báo cáo giá trị trung vị.
+  \item Mỗi lượt ghi dấu vân tay kết quả (số dòng và hàm băm không phụ thuộc thứ tự); chỉ so sánh các cấu hình khi dấu vân tay trùng nhau.
+  \item Bộ nhớ đệm trang của hệ điều hành không bị xoá.
+\end{itemize}
+
+\section{Định dạng lưu trữ}
+Mẫu một tuần (07--13/07, 42 tệp, 6.426.084 sự kiện), 3 executor, mọi định dạng nằm cùng một tầng lưu trữ. Dạng Parquet có kiểu và Iceberg chỉ gồm hai bảng mà truy vấn dùng đến (\code{events}, \code{pull_request_events}), nên chênh lệch dung lượng so với tệp gốc gồm cả tác dụng của việc chiếu trường, không riêng mã hoá và nén.
+
+\begin{table}[H]
+\centering
+\caption{Dung lượng theo định dạng (mẫu một tuần)}
+\begin{tabular}{lr}
+\toprule
+\textbf{Dạng lưu} & \textbf{GB}\\
+\midrule
+JSON nén gzip (gốc) & 3,104\\
+Parquet với \code{payload} dạng chuỗi JSON & 2,362\\
+Parquet có kiểu, nén zstd & 0,184\\
+Iceberg trên Parquet có kiểu & 0,188\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Thời gian truy vấn Spark (giây) và lượng dữ liệu đọc của truy vấn đếm sự kiện}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Đầu vào} & \textbf{Đếm sự kiện} & \textbf{Xếp hạng} & \textbf{Hợp nhất PR} & \textbf{MB đọc (đếm)}\\
+\midrule
+gzip, suy luận lược đồ & 85,43 & 87,48 & 115,82 & 6.219,54\\
+gzip, lược đồ tường minh & 36,17 & 39,89 & 50,78 & 3.109,72\\
+Parquet với \code{payload} chuỗi & 10,29 & 15,71 & 38,20 & 60,83\\
+Parquet có kiểu & 10,12 & 15,68 & 14,88 & 1,38\\
+Iceberg & 9,64 & 15,49 & 12,55 & 2,18\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ybar, width=\textwidth, height=6.5cm, ymin=0, bar width=9pt,
+  ylabel={Thời gian (s)}, ymajorgrids, legend style={at={(0.98,0.97)}, anchor=north east, font=\small},
+  symbolic x coords={gzip suy luận, gzip tường minh, Parquet chuỗi, Parquet có kiểu, Iceberg},
+  xtick=data, x tick label style={font=\small}, enlarge x limits=0.13]
+\addplot[fill=black!85] coordinates {(gzip suy luận,85.43) (gzip tường minh,36.17) (Parquet chuỗi,10.29) (Parquet có kiểu,10.12) (Iceberg,9.64)};
+\addplot[fill=black!45] coordinates {(gzip suy luận,87.48) (gzip tường minh,39.89) (Parquet chuỗi,15.71) (Parquet có kiểu,15.68) (Iceberg,15.49)};
+\addplot[fill=black!12] coordinates {(gzip suy luận,115.82) (gzip tường minh,50.78) (Parquet chuỗi,38.20) (Parquet có kiểu,14.88) (Iceberg,12.55)};
+\legend{Đếm sự kiện, Xếp hạng, Hợp nhất PR}
+\end{axis}
+\end{tikzpicture}
+\caption{Thời gian truy vấn Spark theo định dạng đầu vào}
+\end{figure}
+
+Nhận xét:
+\begin{itemize}
+  \item Suy luận lược đồ làm Spark đọc thêm một lượt: gấp khoảng hai lần số byte và 2,36 lần thời gian so với khai báo lược đồ.
+  \item Chiếu cột giảm lượng đọc của truy vấn đếm từ 3,11\,GB xuống 1,38\,MB (Parquet) và 2,18\,MB (Iceberg), thời gian giảm 3,6 và 3,8 lần.
+  \item Giữ \code{payload} dạng chuỗi gần bằng Parquet có kiểu ở truy vấn đếm, nhưng khi phải truy cập trường lồng nhau thì chậm hơn nhiều (38,20 s so với 14,88 s; đọc 4,46\,GB so với 14,09\,MB).
+  \item Trên Trino, Iceberg nhanh hơn Parquet dùng bảng ngoài của Hive: 0,22 s so với 0,36 s, 0,82 s so với 0,92 s và 0,73 s so với 0,93 s cho ba truy vấn.
+\end{itemize}
+
+\section{Bố cục phân vùng}
+Bốn bố cục Iceberg chứa cùng 85.280.352 sự kiện: theo ngày; theo ngày và loại sự kiện; theo tháng và 16 bucket của \code{repo_id}; và bố cục theo ngày được ghi phân mảnh thành 24 phần.
+
+\begin{table}[H]
+\centering
+\caption{Bố trí tệp và chi phí ghi}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Bố cục} & \textbf{GB} & \textbf{Số tệp} & \textbf{Trung vị tệp (MB)} & \textbf{Tệp dưới 8\,MiB} & \textbf{Ghi (s)}\\
+\midrule
+Ngày & 2,234 & 92 & 25,21 & 0 & 221,32\\
+Ngày, loại & 2,439 & 1.381 & 0,50 & 1.289 & 230,85\\
+Tháng, bucket & 2,056 & 48 & 42,62 & 0 & 211,02\\
+Ngày, phân mảnh & 3,974 & 2.208 & 1,84 & 2.208 & 427,38\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Truy vấn Trino theo bố cục: giây / MB đọc}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Bố cục} & \textbf{Theo ngày} & \textbf{Xếp hạng} & \textbf{Một kho mã} & \textbf{Hợp nhất PR}\\
+\midrule
+Ngày & 0,38 / 5 & 5,71 / 379 & 1,14 / 401 & 1,98 / 373\\
+Ngày, loại & 1,75 / 744 & 5,63 / 709 & 2,79 / 1.010 & 1,73 / 431\\
+Tháng, bucket & 0,41 / 39 & 2,83 / 259 & 0,26 / 21 & 1,62 / 324\\
+Phân mảnh & 4,85 / 3.974 & 11,76 / 3.974 & 5,73 / 3.974 & 7,34 / 4.204\\
+Sau khi gộp tệp & 0,62 / 29 & 7,40 / 632 & 1,89 / 659 & 3,75 / 733\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item Với truy vấn một kho mã, bố cục bucket chỉ quét 3 split thay vì 92 và số dòng qua bộ lọc giảm từ 18,68 triệu xuống 0,76 triệu.
+  \item Phân vùng theo loại giúp cắt tỉa theo vị từ nhưng tạo 93\,\% tệp dưới 8\,MiB và làm truy vấn quét rộng chậm đi.
+  \item Gộp tệp biến 2.208 tệp thành 92 tệp trong 139,5 s. Bố cục theo ngày và loại không gộp được vì mỗi phân vùng đã chỉ có một tệp: chi phí đến từ độ mịn của phân vùng.
+  \item Công việc tổng hợp tuần trên Spark có trung vị 101,81 s, 111,22 s và 104,59 s cho ba bố cục đầu. Bố cục theo ngày được dùng mặc định; bố cục bucket phù hợp khi phục vụ theo kho mã.
+\end{itemize}
+
+\section{Quy mô dữ liệu}
+Mỗi executor có 1.200\,MiB heap và 1.100\,MiB bộ nhớ ngoài heap ở mục này và mục sau. Ba công việc tham chiếu với 3 executor (Trino: 2 worker): phân tích cú pháp từ tệp gốc thành bảng; tổng hợp tuần theo kho mã (đếm người đóng góp chính xác và điểm tăng trưởng); và truy vấn Trino xếp hạng 100 kho mã.
+
+\begin{table}[H]
+\centering
+\caption{Thời gian theo quy mô dữ liệu: trung vị (nhỏ nhất--lớn nhất), giây}
+\small
+\begin{tabular}{rrrr}
+\toprule
+\textbf{Sự kiện} & \textbf{Phân tích cú pháp} & \textbf{Tổng hợp tuần} & \textbf{Truy vấn Trino}\\
+\midrule
+10.152.745 & 488,26 (460,87--506,23) & 26,39 (26,22--27,53) & 0,86 (0,80--1,15)\\
+49.690.374 & 2.183,77 (2.142,46--2.316,11) & 59,33 (53,69--61,26) & 3,11 (3,08--3,67)\\
+85.280.352 & 3.942,82 (3.738,60--4.008,88) & 88,88 (88,53--90,38) & 5,38 (5,28--5,80)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth, height=6.5cm, xmin=0, ymin=0,
+  xlabel={Triệu sự kiện}, ylabel={Thời gian so với mốc nhỏ nhất (lần)}, grid=major,
+  legend style={at={(0.02,0.97)}, anchor=north west, font=\small}]
+\addplot[mark=*, thick] coordinates {(10.15,1) (49.69,4.47) (85.28,8.08)};
+\addplot[mark=square*, thick, dashed] coordinates {(10.15,1) (49.69,2.25) (85.28,3.37)};
+\addplot[mark=triangle*, thick, dotted] coordinates {(10.15,1) (49.69,3.62) (85.28,6.26)};
+\legend{Phân tích cú pháp, Tổng hợp tuần, Truy vấn Trino}
+\end{axis}
+\end{tikzpicture}
+\caption{Mức tăng thời gian theo quy mô dữ liệu}
+\end{figure}
+
+\begin{itemize}
+  \item Phân tích cú pháp tăng gần tuyến tính (8,08 lần thời gian cho 8,40 lần dữ liệu), thông lượng 21--23 nghìn sự kiện mỗi giây; shuffle tăng từ 4,54 lên 38,05\,GB và tràn đĩa từ 0,72 lên 5,52\,GB.
+  \item Tổng hợp tuần tăng 3,37 lần; shuffle tăng từ 0,42 lên 3,42\,GB, không tràn đĩa. Phần chi phí cố định chiếm tỷ trọng lớn ở quy mô nhỏ.
+  \item Truy vấn Trino tăng khoảng 6,2 lần khi lượng đọc tăng từ 46,70 lên 378,58\,MB.
+\end{itemize}
+
+Ở hai trong ba lượt phân tích cú pháp trên toàn bộ dữ liệu, Spark phải thay executor do vượt giới hạn bộ nhớ của container; cả hai lượt vẫn hoàn thành và cho kết quả trùng với lượt không bị ảnh hưởng. Chuỗi này lưu đệm dữ liệu trung gian ở bộ nhớ và đĩa (\code{MEMORY_AND_DISK}), còn chuỗi mở rộng ngang dưới đây chỉ dùng đĩa (\code{DISK_ONLY}).
+
+\section{Mở rộng ngang}
+Số executor thay đổi từ 1 đến 3. Phân tích cú pháp chạy trên 48 tệp của 07--14/07 (7.382.525 sự kiện); tổng hợp tuần chạy trên toàn bộ dữ liệu.
+
+\begin{table}[H]
+\centering
+\caption{Mở rộng ngang theo số executor}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Công việc} & \textbf{Executor} & \textbf{Trung vị s (nhỏ nhất--lớn nhất)} & \textbf{Tăng tốc} & \textbf{Hiệu suất} & \textbf{CPU máy ảo}\\
+\midrule
+Phân tích cú pháp & 1 & 573,60 (548,20--742,89) & 1,00 & 100\,\% & 23,6\,\%\\
+Phân tích cú pháp & 2 & 412,41 (380,33--416,98) & 1,39 & 69,5\,\% & 39,1\,\%\\
+Phân tích cú pháp & 3 & 359,62 (310,33--499,74) & 1,60 & 53,2\,\% & 51,5\,\%\\
+Tổng hợp tuần & 1 & 115,72 (115,52--116,58) & 1,00 & 100\,\% & 23,2\,\%\\
+Tổng hợp tuần & 2 & 73,10 (71,43--73,26) & 1,58 & 79,2\,\% & 44,7\,\%\\
+Tổng hợp tuần & 3 & 67,98 (65,08--82,16) & 1,70 & 56,7\,\% & 61,9\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.75\textwidth, height=6.5cm, xtick={1,2,3}, ymin=1, ymax=3.1,
+  xlabel={Số executor}, ylabel={Tăng tốc}, grid=major,
+  legend style={at={(0.02,0.97)}, anchor=north west, font=\small}]
+\addplot[thick, black!40] coordinates {(1,1) (2,2) (3,3)};
+\addplot[mark=*, thick] coordinates {(1,1) (2,1.39) (3,1.60)};
+\addplot[mark=square*, thick, dashed] coordinates {(1,1) (2,1.58) (3,1.70)};
+\legend{Lý tưởng, Phân tích cú pháp, Tổng hợp tuần}
+\end{axis}
+\end{tikzpicture}
+\caption{Tăng tốc theo số executor}
+\end{figure}
+
+Tăng tốc thấp hơn tuyến tính. Các executor cùng chia sẻ một máy vật lý về CPU, bộ nhớ và đĩa; tệp gzip không chia nhỏ được. Từ 2 lên 3 executor, trung vị giảm 12,8\,\% với phân tích cú pháp và 7,0\,\% với tổng hợp tuần; ở tổng hợp tuần hai khoảng đo chồng lấn nhau.
+
+Điều kiện đo cần lưu ý: một lượt 1 executor và một lượt 3 executor của phân tích cú pháp chạy đồng thời với tác vụ khác trên máy vật lý và được giữ trong khoảng nhỏ nhất--lớn nhất; hai lượt đo ở đầu chuỗi sau khi tiếp tục chạy dùng nguồn pin. Trung vị tổng hợp tuần với 3 executor trên toàn bộ dữ liệu là 88,88 s ở chuỗi quy mô dữ liệu và 67,98 s ở chuỗi mở rộng ngang; hai chuỗi là hai phiên đo khác ngày nên chỉ so sánh trong cùng một chuỗi.

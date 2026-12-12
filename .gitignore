@@ -11,7 +11,26 @@ __pycache__/
 
 # Local environment and generated artifacts
 /scripts/windows/
-/explore/output/
+/explore/
+
+# Experiment harnesses, profiling and development helpers: kept locally, not deliverables
+/scripts/exp-w10.sh
+/scripts/exp_*.py
+/scripts/plot_w10.py
+/scripts/trino_bench.py
+/scripts/spark-dev-run.sh
+/scripts/build-report.sh
+/scripts/tests/
+/images/tex/
+/spark/jobs/exp_*.py
+/spark/jobs/maintenance.py
+/spark/jobs/report_gold.py
+/spark/jobs/smoke_test.py
+/spark/jobs/bdsp/metrics.py
+/spark/apps/exp-*
+/spark/apps/maintenance.yaml
+/spark/apps/smoke-test.yaml
+/spark/apps/spark-dev.yaml
 /experiments/*
 !/experiments/w10/
 /experiments/w10/*
@@ -34,7 +53,7 @@ __pycache__/
 !/experiments/w11/w11-f2-1210-132829-a8efb/events.jsonl
 !/experiments/w11/w11-f5-1210-143727-dcbe6939/events.jsonl
 
-# Recorded inputs for the W10 figures and Trino reference benchmark
+# W10 experiment run logs
 !/experiments/w10/maintenance.log
 !/experiments/w10/spark_runs.jsonl
 !/experiments/w10/trino_runs.jsonl

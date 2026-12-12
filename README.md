@@ -23,11 +23,10 @@ make help          # individual steps
 | `trino/` | query catalog |
 | `superset/` | dashboard definitions and export |
 | `scripts/` | deployment, run and verification scripts |
-| `experiments/w10/` | recorded inputs for the W10 figures and the Trino reference benchmark |
+| `experiments/w10/` | run logs of the storage-format, partitioning and scalability experiments |
 | `experiments/w11/` | run records of the fault-injection and execution-plan experiments |
 | `docs/public/` | project documents |
-
-Experiment and profiling scripts write additional results locally under `experiments/` and `explore/output/`.
+| `docs/public/report/` | final report: PDF and LaTeX sources (Vietnamese) |
 
 ## Documents
 

@@ -1,0 +1,93 @@
+\chapter{Thu nhận và chất lượng dữ liệu}
+
+\section{Quy trình thu nhận}
+Công việc lập kế hoạch ghi 552 giờ được lấy mẫu vào bảng manifest trong PostgreSQL. Sau đó 16 pod tải song song, mỗi pod lặp lại các bước sau cho đến khi hết việc:
+\begin{enumerate}
+  \item Nhận một dòng manifest bằng \texttt{FOR UPDATE SKIP LOCKED} với thời hạn thuê 15 phút.
+  \item Bỏ qua nếu tệp đã được lưu kèm mã SHA-256.
+  \item Tải tệp, kiểm tra độ dài, giải nén toàn bộ để kiểm tra gzip và đếm sự kiện.
+  \item Tải lên kho đối tượng theo đường dẫn \code{year=/month=/day=} kèm mã kiểm tra, số sự kiện và địa chỉ nguồn.
+  \item Kiểm tra lại đối tượng và ghi kết quả.
+\end{enumerate}
+Mỗi dòng được thử tối đa 5 lần. Dòng của pod bị dừng được nhận lại khi hết thời hạn thuê. Lần tải đầy đủ mất khoảng 146 phút, bị giới hạn bởi băng thông nguồn.
+
+\section{Khối lượng}
+\begin{table}[H]
+\centering
+\caption{Dữ liệu đã thu nhận theo tháng}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Tháng} & \textbf{Số tệp} & \textbf{Dung lượng nén (GB)} & \textbf{Số bản ghi}\\
+\midrule
+07/2025 & 186 & 14,36 & 28.527.930\\
+08/2025 & 186 & 15,33 & 28.540.868\\
+09/2025 & 180 & 14,86 & 28.211.560\\
+\midrule
+Tổng & 552 & 44,56 & 85.280.358\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trung bình mỗi tệp có 154.493 bản ghi, nhiều nhất 174.933. Ba tệp nguồn hợp lệ nhưng ít bản ghi hơn nhiều so với một giờ bình thường: 21 giờ ngày 08/09 (526 bản ghi), 17 giờ ngày 08/09 (37.196) và 16 giờ ngày 11/09 (83.286). Chúng được giữ nguyên ở lớp gốc và được đánh dấu là giờ phủ thấp.
+
+\section{Cấu trúc bản ghi}
+Mọi sự kiện có chung phần vỏ gồm \code{id}, \code{type}, \code{actor}, \code{repo}, \code{org} (chỉ có ở kho mã thuộc tổ chức, 25,5\,\%), \code{public}, \code{created_at} và \code{payload}. Bảng~\ref{tab:loai} được đo trên đủ 24 giờ ngày 16/07/2025 (3.765.434 sự kiện).
+
+\begin{table}[H]
+\centering
+\caption{Phân bố loại sự kiện trong một ngày mẫu}
+\label{tab:loai}
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Loại sự kiện} & \textbf{Số sự kiện} & \textbf{Tỷ lệ} & \textbf{Số đường dẫn trường}\\
+\midrule
+PushEvent & 2.316.532 & 61,52\,\% & 13\\
+CreateEvent & 459.434 & 12,20\,\% & 5\\
+PullRequestEvent & 278.051 & 7,38\,\% & 146\\
+IssueCommentEvent & 164.031 & 4,36\,\% & 182\\
+WatchEvent (gắn sao) & 132.605 & 3,52\,\% & 1\\
+PullRequestReviewEvent & 98.294 & 2,61\,\% & 147\\
+DeleteEvent & 94.911 & 2,52\,\% & 3\\
+PullRequestReviewCommentEvent & 71.215 & 1,89\,\% & 174\\
+IssuesEvent & 63.361 & 1,68\,\% & 127\\
+ForkEvent & 33.471 & 0,89\,\% & 105\\
+ReleaseEvent & 23.823 & 0,63\,\% & 56\\
+Public, Member, CommitComment, Gollum & 29.706 & 0,79\,\% & 0--44\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Phần nội dung của các loại khác nhau đáng kể; trường xuất hiện ở nhiều loại nhất là \code{action}. Độ lồng tối đa là 5 cấp. Kích thước bản ghi phân bố hai đỉnh: 78\,\% dưới 2\,KB, còn các sự kiện nhúng cả đối tượng pull request hoặc issue tạo đỉnh thứ hai ở 15--25\,KB. Phần lớn số byte vì vậy đến từ một số ít loại sự kiện, là lý do cần chiếu trường theo loại khi chuyển sang định dạng cột.
+
+\section{Chất lượng dữ liệu toàn kỳ}
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm tra chất lượng trên toàn bộ dữ liệu}
+\begin{tabularx}{\textwidth}{Yr}
+\toprule
+\textbf{Kiểm tra} & \textbf{Kết quả}\\
+\midrule
+Số dòng đọc từ tệp gốc & 85.280.358\\
+Dòng hỏng, không phân tích được & 0\\
+Dòng thiếu trường khoá & 0\\
+Dòng trùng \code{event_id} bị loại & 6\\
+Số dòng trong bảng sự kiện sau tinh chế & 85.280.352\\
+Trùng \code{event_id} còn lại trong các bảng & 0\\
+Bảng theo loại khớp số dòng với bảng sự kiện & 9/9\\
+Sự kiện có giờ tạo khác giờ của tệp nguồn & 0\\
+Pull request đã hợp nhất thiếu thời điểm hợp nhất, hoặc ngược lại & 0/0\\
+Tỷ lệ giá trị rỗng ở cột bắt buộc & 0\,\%, trừ 0,003\,\% dòng pull request\\
+Tỷ lệ sự kiện từ tài khoản \code{[bot]} & 26,97\,\%\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Một số giá trị rỗng là đúng theo thiết kế: pull request còn mở chưa có thời điểm đóng, issue còn mở chưa có lý do đóng, và kho mã vừa fork chưa có ngôn ngữ.
+
+Trường \code{payload.commits[].author.email} chứa địa chỉ thư cá nhân. Lớp tinh chế không đọc trường này, chỉ giữ số commit và mã SHA.
+
+\section{Thay đổi lược đồ theo thời gian}
+Mẫu ngoài kỳ dữ liệu cho thấy lược đồ nguồn không ổn định. Mẫu ngày 15/12/2025: PushEvent không còn \code{commits}, \code{size}, \code{distinct_size}; CreateEvent và DeleteEvent thêm \code{full_ref}; xuất hiện loại \code{DiscussionEvent}. Mẫu ngày 15/10/2026: còn khoảng 4.900 sự kiện mỗi giờ và không còn PushEvent, CreateEvent, DeleteEvent.
+
+Bộ phân tích đọc theo lược đồ khai báo tường minh: trường lạ được bỏ qua, loại sự kiện lạ vẫn vào bảng sự kiện chung. Trường mới đưa vào bảng bằng tiến hoá lược đồ của Iceberg (thêm cột cho phép rỗng) rồi dựng lại các ngày liên quan từ tệp gốc.

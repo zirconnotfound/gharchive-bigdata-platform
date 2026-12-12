@@ -1,5 +1,5 @@
 -- Standard query catalog (W8). Each query starts with "-- name: <id> | <title>" and ends with ";".
--- Catalog: lake. Executed by scripts/trino_bench.py.
+-- Catalog: lake. Run with the Trino CLI (see the setup guide).
 
 -- name: Q1 | Events per day and type (full scan, 2 columns)
 SELECT event_date, event_type, count(*) AS events

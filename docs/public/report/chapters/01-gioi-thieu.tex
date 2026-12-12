@@ -1,0 +1,58 @@
+\chapter{Giới thiệu đề tài}
+
+\section{Đặt vấn đề}
+GitHub ghi lại hoạt động công khai dưới dạng các sự kiện có kiểu: đẩy mã (push), issue, pull request, bình luận, đánh giá mã, tạo nhánh sao chép (fork), gắn sao, phát hành và tạo kho mã. GH Archive công bố các sự kiện này thành một tệp JSON theo dòng, nén gzip, cho mỗi giờ. Mỗi bản ghi có phần vỏ chung giống nhau và một phần nội dung (\code{payload}) có cấu trúc phụ thuộc vào loại sự kiện, có thể lồng nhiều cấp.
+
+Dữ liệu này lớn (khoảng 2\,GB nén mỗi ngày trong năm 2025), bán cấu trúc và không đồng nhất. Phân tích hiệu quả đòi hỏi một nền tảng phân tán: giữ nguyên tệp gốc, chuyển cấu trúc lồng nhau thành lược đồ phân tích, lưu ở định dạng cột và phục vụ truy vấn tổng hợp tương tác.
+
+\section{Câu hỏi nghiên cứu}
+Câu hỏi nghiệp vụ của đề tài: \emph{làm thế nào để một nền tảng dữ liệu có khả năng mở rộng mô tả được sự tiến hoá của hệ sinh thái mã nguồn mở và phát hiện các kho mã hoặc cộng đồng có hoạt động thay đổi nhanh?} Câu hỏi này được chia thành bảy câu hỏi phân tích.
+
+\begin{table}[H]
+\centering
+\caption{Các câu hỏi phân tích}
+\begin{tabularx}{\textwidth}{R{1cm}Y}
+\toprule
+\textbf{STT} & \textbf{Nội dung}\\
+\midrule
+1 & Hoạt động phân bố theo loại sự kiện ra sao, số kho mã hoạt động thay đổi thế nào theo thời gian?\\
+2 & Có bao nhiêu người đóng góp duy nhất; mẫu hoạt động Push, Issue, Pull Request và Fork khác nhau ra sao?\\
+3 & Các kho mã tăng trưởng theo những quỹ đạo nào?\\
+4 & Hoạt động tập trung đến mức nào ở một số ít kho mã và người đóng góp?\\
+5 & Issue liên hệ với pull request thế nào (mở, liên kết, đóng, hợp nhất)?\\
+6 & Hoạt động diễn ra vào thời điểm nào và kho mã nào tăng nhanh bất thường?\\
+7 & Kho mã nào đang xây dựng được cộng đồng đóng góp rộng, cân bằng và ổn định?\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Phạm vi dữ liệu}
+\begin{table}[H]
+\centering
+\caption{Phạm vi dữ liệu}
+\begin{tabularx}{\textwidth}{L{4cm}Y}
+\toprule
+Nguồn & Tệp theo giờ của GH Archive (\code{https://data.gharchive.org})\\
+Kỳ dữ liệu & 01/07/2025 đến 30/09/2025\\
+Lấy mẫu & 6 giờ mỗi ngày, cách đều 4 giờ, giờ bắt đầu xoay vòng theo ngày\\
+Số tệp & 552 tệp theo giờ\\
+Dung lượng nén & 44,56\,GB\\
+Số sự kiện & 85.280.352 sự kiện duy nhất\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Lý do chọn kỳ dữ liệu.} Từ tháng 10/2025, API sự kiện của GitHub cắt giảm nội dung: ví dụ PushEvent không còn các trường về số commit. Đến cuối năm 2026, mỗi tệp theo giờ chỉ còn vài nghìn sự kiện và không còn PushEvent, CreateEvent hay DeleteEvent. Ba tháng được chọn là khoảng gần nhất có đầy đủ nội dung.
+
+\textbf{Lý do lấy mẫu.} Toàn bộ ba tháng chiếm khoảng 178\,GB nén. Lấy một phần tư số giờ giữ dữ liệu trong giới hạn lưu trữ mà vẫn có: chuỗi theo ngày liên tục, phủ đều múi giờ trong từng ngày, và đủ cả 24 giờ sau mỗi 4 ngày. Mọi số đếm trong báo cáo là số quan sát được trong các giờ được lấy mẫu.
+
+\section{Yêu cầu đối với hệ thống}
+\begin{enumerate}
+  \item Tải tự động tệp theo giờ và lưu nguyên vẹn trong kho đối tượng; chạy lại không tạo bản trùng.
+  \item Mọi sự kiện trong lớp gốc đều có mặt ở lớp đã tinh chế hoặc được tính trong báo cáo chất lượng.
+  \item Dữ liệu tinh chế lưu thành bảng Iceberg/Parquet có phân vùng, tách trường chung và trường riêng theo loại sự kiện.
+  \item Trả lời các câu hỏi phân tích bằng công việc phân tán và truy vấn SQL trên hàng chục triệu sự kiện.
+  \item Có dashboard tương tác.
+  \item Có thí nghiệm định lượng về định dạng lưu trữ, phân vùng, mở rộng ngang, phục hồi sau lỗi, phân tích kế hoạch thực thi và quy mô dữ liệu (10 triệu, 50 triệu, 85,3 triệu sự kiện; mốc trên 100 triệu vượt khả năng đĩa và bộ nhớ của máy dùng cho đề tài).
+  \item Toàn bộ hệ thống chạy trên Kubernetes và tái lập được từ kho mã.
+\end{enumerate}

@@ -1,0 +1,93 @@
+\chapter{Mô hình dữ liệu và biến đổi}
+
+\section{Ba lớp dữ liệu}
+\begin{table}[H]
+\centering
+\caption{Các lớp dữ liệu}
+\begin{tabularx}{\textwidth}{L{2.2cm}L{3.4cm}Y}
+\toprule
+\textbf{Lớp} & \textbf{Định dạng} & \textbf{Nội dung}\\
+\midrule
+Gốc & gzip, JSON theo dòng & Bản sao đúng từng byte của tệp đã tải; bất biến. Đây là bản ghi không mất mát\\
+Silver & Iceberg/Parquet, zstd & Một bảng sự kiện chung và 9 bảng theo nhóm loại sự kiện\\
+Gold & Iceberg/Parquet, zstd & Các bảng tổng hợp và chỉ số phục vụ phân tích, dashboard\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Lớp silver và gold suy ra một cách tất định từ lớp gốc nên luôn dựng lại được. Khảo sát trên một ngày cho thấy giữ nguyên toàn bộ \code{payload} dạng chuỗi JSON trong Parquet chỉ nhỏ hơn gzip JSON 31\,\% và không có lợi ích chiếu cột, nên không dựng lớp trung gian này.
+
+\section{Trường chung và trường riêng}
+\begin{itemize}
+  \item \textbf{Trường chung} vào bảng \code{silver.events}: định danh, loại, thời gian, người thực hiện, kho mã, tổ chức và \code{action}. Các phân tích xuyên loại chỉ cần đọc bảng hẹp này.
+  \item \textbf{Trường riêng} được chiếu thành cột có kiểu ở một bảng cho mỗi nhóm loại, kèm \code{event_id} và các khoá hay dùng.
+  \item \textbf{Đối tượng lồng nhau} được làm phẳng có chọn lọc; văn bản dài được thay bằng độ dài và tham chiếu trích ra (ví dụ \texttt{fixes \#123}).
+  \item \textbf{Giá trị lặp} (nhãn, tham chiếu đóng issue) lưu dạng mảng.
+  \item \textbf{Trường không có giá trị phân tích} (URL, ảnh đại diện, \code{node_id}, địa chỉ thư) được bỏ.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Các bảng silver và dung lượng toàn kỳ}
+\small
+\begin{tabularx}{\textwidth}{L{4.4cm}Yr}
+\toprule
+\textbf{Bảng} & \textbf{Loại sự kiện} & \textbf{GB}\\
+\midrule
+\code{events} & Tất cả & 2,286\\
+\code{push_events} & PushEvent & 3,338\\
+\code{pull_request_events} & PullRequestEvent & 0,256\\
+\code{ref_events} & CreateEvent, DeleteEvent & 0,222\\
+\code{pr_review_events} & PullRequestReview, PullRequestReviewComment & 0,098\\
+\code{issue_comment_events} & IssueCommentEvent & 0,086\\
+\code{issues_events} & IssuesEvent & 0,058\\
+\code{fork_events} & ForkEvent & 0,025\\
+\code{release_events} & ReleaseEvent & 0,014\\
+\code{misc_events} & Member, Gollum, CommitComment, Public & 0,012\\
+\midrule
+Tổng & & 6,4\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Lớp silver nhỏ hơn 6,9 lần so với 44,56\,GB dữ liệu gốc đã nén. Các bảng được phân vùng theo ngày, sắp xếp trong tệp theo kho mã và thời gian, kích thước tệp mục tiêu 128\,MB.
+
+\section{Quy trình biến đổi}
+Công việc Spark xử lý từng lô hai ngày (12 tệp):
+\begin{enumerate}
+  \item Đọc theo lược đồ tường minh ở chế độ \code{PERMISSIVE}; mỗi tệp gzip là một task vì gzip không chia nhỏ được.
+  \item Làm phẳng: ép kiểu thời gian, đưa định danh lồng nhau lên cột, trích tham chiếu đóng issue, ghi giờ của tệp nguồn.
+  \item Đo: số dòng, dòng hỏng, số định danh duy nhất, dòng thiếu khoá.
+  \item Làm sạch: bỏ dòng hỏng hoặc thiếu khoá, loại trùng theo \code{event_id}.
+  \item Ghi bảng sự kiện và 9 bảng theo loại từ cùng một khung dữ liệu đã lưu đệm.
+  \item Ghi một bản ghi chất lượng cho lô.
+\end{enumerate}
+
+Toàn kỳ chạy trong 64 phút với 3 executor, mỗi executor 2 vCPU, 1,4\,GB heap và 0,9\,GB bộ nhớ ngoài heap.
+
+\section{Lớp gold}
+Mười lăm bảng gold chiếm khoảng 1,43\,GB, dựng mất 13--15 phút. Ba bảng theo ngày phân vùng theo tháng và ghi đè đúng tháng khi chạy tăng dần; các bảng còn lại được thay nguyên tử.
+
+\begin{table}[H]
+\centering
+\caption{Một số bảng gold chính}
+\small
+\begin{tabularx}{\textwidth}{L{5.4cm}Yr}
+\toprule
+\textbf{Bảng} & \textbf{Mức chi tiết} & \textbf{Số dòng}\\
+\midrule
+\code{daily_activity} & ngày, kèm sketch HyperLogLog & 92\\
+\code{repo_daily_activity} & ngày $\times$ kho mã & 28.529.334\\
+\code{contributor_weekly} & tuần $\times$ tài khoản & 14.706.252\\
+\code{repo_weekly_growth} & tuần $\times$ kho mã & 19.915.156\\
+\code{repo_trajectory} & kho mã có từ 100 sao & 2.437\\
+\code{growth_anomalies} & tuần $\times$ kho mã vượt ngưỡng & 2.813\\
+\code{concentration} & tuần hoặc kỳ $\times$ thực thể $\times$ nhóm & 60\\
+\code{issue_pr_links} & kho mã $\times$ issue $\times$ pull request & 147.097\\
+\code{pr_lifecycle} & kho mã $\times$ pull request & 5.037.434\\
+\code{repo_community_monthly} & tháng $\times$ kho mã & 69.813\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Hai mươi tám phép đối soát đều đạt, gồm: tổng sự kiện của mọi bảng tổng hợp bằng số dòng silver; các tổng sao, fork, push, pull request, issue và commit khớp silver; khoá duy nhất ở các bảng chi tiết; hệ số Gini được tính lại độc lập.

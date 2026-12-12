@@ -140,8 +140,6 @@ kubectl -n storage exec postgres-0 -- psql -U postgres -d ops -c \
 
 ```bash
 bash scripts/spark-up.sh
-kubectl apply -f spark/apps/smoke-test.yaml
-kubectl -n spark logs smoke-test-driver | grep BDSP_RESULT
 ```
 
 **What `spark-up.sh` does**
@@ -149,25 +147,9 @@ kubectl -n spark logs smoke-test-driver | grep BDSP_RESULT
 2. Loads the image into the three compute nodes only.
 3. Installs the Spark Operator, which watches namespace `spark`.
 
-**Smoke test.** The test reads one day of raw archives through S3A, writes an Iceberg table through the JDBC catalog, and reads it back.
-
 **Platform configuration.** S3A endpoint, Iceberg catalog, adaptive query execution and event-log settings are stored in `/opt/bdsp/conf/bdsp-spark.conf` inside the image and applied when a job creates its Spark session. They are not placed in `spark-defaults.conf`: the operator submits applications with `--properties-file`, and Spark 3.5 then does not read `spark-defaults.conf`.
 
-**Re-running an application.** Delete the SparkApplication and wait until its driver pod is gone before applying it again; otherwise the old driver pod blocks the new submission.
-
-```bash
-kubectl -n spark delete sparkapplication smoke-test --wait=true
-kubectl -n spark wait --for=delete pod/smoke-test-driver --timeout=60s
-```
-
-**Result.**
-
-| Check | Value |
-|---|---|
-| Raw lines read for 2025-07-01 (6 files) | 940,152 (equal to the manifest count) |
-| Raw read and count, 2 executors × 2 cores | 10.5 s |
-| Iceberg table write (`lake.ops.smoke_type_counts`) | 13.9 s |
-| Iceberg table read-back | 1.5 s |
+**Expected result.** `kubectl -n spark get pods` shows the Spark Operator pods running.
 
 ## 8. Build the silver and gold layers
 
@@ -199,11 +181,12 @@ bash scripts/run-spark-app.sh build-gold --tables daily_type_activity,daily_acti
 Stop Spark applications first: the processing and serving modes share the same memory.
 
 ```bash
-make bench             # 1 coordinator + 2 workers, then the query catalog (results in experiments/w8/)
+TRINO_WORKERS=2 bash scripts/trino-up.sh   # 1 coordinator + 2 workers
+kubectl -n serving exec -i deploy/trino-coordinator -- trino < trino/queries.sql
 kubectl -n serving exec deploy/trino-coordinator -- trino --execute "select node_id, state from system.runtime.nodes"
 ```
 
-Set `BENCH_OUT` to a new JSON Lines file and `BENCH_LABEL` to a run label to record another series separately.
+`trino/queries.sql` is the query catalog.
 
 Expected result: 3 active nodes; `select sum(events) from lake.gold.daily_activity` returns 85,280,352 on the full dataset; all catalog queries complete.
 
@@ -249,63 +232,14 @@ Every step is idempotent. On an existing deployment, stored archives are not dow
 
 After the run the silver table and the gold daily totals both hold 85,280,352 events, and eight catalog queries (Q1, Q3, Q4, S1, Q1-gold, Q2-gold, D1, D2) return results identical to those obtained before it. On a machine without data, the same command additionally pulls the base images and downloads the archives of the range.
 
-## 12. Reproduce the W10 scale-out measurements
+## 12. Experiment run records
 
-Use the full July–September dataset and the WSL resources in section 1. Each configuration runs one warm-up and three measured repetitions. Successful configuration and round pairs already present in the run log are skipped.
+| Directory | Content |
+|---|---|
+| `experiments/w10/` | Spark and Trino run logs of the storage-format, partitioning and scalability experiments, one JSON line per run; the compaction log |
+| `experiments/w11/` | one directory per run of the fault-injection and execution-plan experiments: result summary, stage statistics, physical plan and fault timeline |
 
-```bash
-make serving-down
-docker build -t bdsp/spark:0.11 -f images/spark/Dockerfile .
-bash scripts/import-image.sh bdsp/spark:0.11
-python3 -u scripts/exp_spark.py e4-parse-rerun e4-wagg-rerun
-```
-
-W-PARSE uses `DISK_ONLY` cache for all three executor counts in this series. The Spark run log is `experiments/w10/spark_runs.jsonl`. The following command renders the figures from the complete Spark and Trino W10 run logs.
-
-```bash
-docker run --rm --mount "type=bind,src=$(pwd -P),dst=/work" -w /work python:3.12-slim \
-  sh -c 'pip install --no-cache-dir matplotlib==3.10.7 && python scripts/plot_w10.py'
-```
-
-## 13. Reproduce the W11 fault-injection and execution-plan runs
-
-Use the full dataset. Without `--execute` every command only prints what it would submit. Run one scenario at a time.
-
-```bash
-make serving-down
-docker build -t bdsp/spark:0.11 -f images/spark/Dockerfile . && bash scripts/import-image.sh bdsp/spark:0.11
-docker build -t bdsp/spark:0.12 -f images/spark/Dockerfile . && bash scripts/import-image.sh bdsp/spark:0.12
-python3 -u scripts/exp_w11.py control --execute        # W-AGG without a fault
-python3 -u scripts/exp_w11.py f1 --execute             # delete an executor pod
-python3 -u scripts/exp_w11.py f2 --execute             # stop an agent node and start it again
-python3 -u scripts/exp_w11.py f3 --execute             # delete the driver during a write, inspect, re-run
-python3 -u scripts/exp_w11_ingest.py --execute         # downloader loss, isolated object store
-```
-
-F2 stops only a node that hosts neither the driver nor a `kube-system` pod. If no executor runs on such a node, nothing is injected (`fault` is `null`) and the run must be repeated. For the accepted run the driver was pinned to one node by adding `kubernetes.io/hostname: k3d-bdsp-agent-1` to the driver `nodeSelector` in `spark/apps/exp-bench.template.yaml`, and the metrics-server pod was moved off `k3d-bdsp-agent-2`. If a run is interrupted while a node is stopped, start it with `docker start k3d-bdsp-agent-<n>`.
-
-F4 runs on Trino with two workers:
-
-```bash
-TRINO_WORKERS=2 bash scripts/trino-up.sh
-python3 -u scripts/exp_w11_trino.py --execute
-make serving-down
-```
-
-Execution plans and stage statistics:
-
-```bash
-python3 -u scripts/exp_w11.py explain --aqe on --execute
-python3 -u scripts/exp_w11.py explain --aqe off --execute
-python3 -u scripts/exp_w11.py explain --workload wjoin --aqe on --execute
-python3 -u scripts/exp_w11.py explain --workload wjoin --aqe off --execute
-python3 -u scripts/exp_w11.py explain --salt 8 --execute
-python3 -u scripts/exp_w11.py explain --approx-rsd 0.05 --execute
-```
-
-Each run writes its records to a new directory under `experiments/w11/`. The unit tests of the harnesses need no cluster: `python3 -m unittest discover -s scripts/tests`.
-
-## 14. Stop and restart
+## 13. Stop and restart
 
 ```bash
 make stop                           # stop the cluster; all data is kept

@@ -1,0 +1,163 @@
+\chapter{Phân tích và kết quả}
+
+\section{Quy ước}
+\begin{itemize}
+  \item \textbf{Bot}: tài khoản có tên đăng nhập kết thúc bằng \code{[bot]}.
+  \item \textbf{Người đóng góp}: tài khoản không phải bot có ít nhất một sự kiện đóng góp (push, pull request, issue, bình luận, đánh giá, wiki, phát hành). Gắn sao và fork không tính.
+  \item \textbf{Tuần đủ}: tuần ISO có đủ 7 ngày; kỳ dữ liệu có 12 tuần đủ.
+\end{itemize}
+
+\section{Khối lượng hoạt động và kho mã hoạt động}
+\begin{table}[H]
+\centering
+\caption{Sự kiện theo loại, toàn kỳ}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Loại} & \textbf{Số sự kiện} & \textbf{Tỷ lệ} & \textbf{Tỷ lệ do bot}\\
+\midrule
+Push & 53.898.419 & 63,20\,\% & 29,4\,\%\\
+Create & 10.156.320 & 11,91\,\% & 14,7\,\%\\
+PullRequest & 6.186.399 & 7,25\,\% & 33,8\,\%\\
+IssueComment & 3.255.187 & 3,82\,\% & 50,2\,\%\\
+Watch (gắn sao) & 2.919.987 & 3,42\,\% & 0\,\%\\
+Delete & 2.095.225 & 2,46\,\% & 29,8\,\%\\
+Issues & 1.793.404 & 2,10\,\% & 6,7\,\%\\
+PullRequestReview & 1.781.045 & 2,09\,\% & 25,3\,\%\\
+PullRequestReviewComment & 1.365.063 & 1,60\,\% & 34,4\,\%\\
+Fork & 695.664 & 0,82\,\% & 0\,\%\\
+Release & 477.370 & 0,56\,\% & 44,4\,\%\\
+Các loại khác & 656.269 & 0,77\,\% & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Toàn kỳ có 12.223.988 kho mã và 6.896.165 tài khoản. Số kho mã hoạt động theo tuần tăng từ 1,48 triệu (tuần 07/07) lên 1,56 triệu (tuần 22/09). Tỷ lệ sự kiện không do bot giảm dần theo tháng: 75,42\,\%, 72,78\,\% và 70,87\,\%.
+
+\section{Người đóng góp và mẫu hoạt động}
+Số người đóng góp duy nhất toàn kỳ là 4.717.088. Sketch HyperLogLog theo ngày được hợp lại để ước lượng cho tuần, tháng và cả kỳ mà không đọc lại sự kiện; giá trị ước lượng toàn kỳ là 4.666.627, sai số $-1,07$\,\%. Sai số lớn nhất ở mức ngày là 1,83\,\%.
+
+\begin{table}[H]
+\centering
+\caption{Cơ cấu hoạt động theo chủ sở hữu và mức tự động hoá}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Chủ sở hữu} & \textbf{Nhóm} & \textbf{Kho mã} & \textbf{Push} & \textbf{Thảo luận} & \textbf{Gắn sao}\\
+\midrule
+Tổ chức & bot chiếm đa số & 269.905 & 54,9\,\% & 13,1\,\% & 0,34\,\%\\
+Tổ chức & người chiếm đa số & 967.561 & 35,6\,\% & 24,6\,\% & 8,11\,\%\\
+Cá nhân & bot chiếm đa số & 619.835 & 77,0\,\% & 5,7\,\% & 0,09\,\%\\
+Cá nhân & người chiếm đa số & 10.366.687 & 67,1\,\% & 2,7\,\% & 3,55\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ở nhóm do người chiếm đa số, kho mã của tổ chức có tỷ lệ thảo luận (bình luận và đánh giá) cao gấp khoảng chín lần kho mã cá nhân. Về quy mô, 41,96\,\% kho mã chỉ có một sự kiện trong kỳ; 4.609 kho mã trên 1.000 sự kiện (0,04\,\%) chiếm 21,98\,\% tổng sự kiện.
+
+\section{Quỹ đạo tăng trưởng}
+Kho mã có từ 100 sao trong 12 tuần đủ được phân loại theo quy tắc khớp đầu tiên.
+
+\begin{table}[H]
+\centering
+\caption{Phân loại quỹ đạo gắn sao}
+\begin{tabularx}{\textwidth}{L{2.4cm}Yr}
+\toprule
+\textbf{Loại} & \textbf{Quy tắc} & \textbf{Số kho mã}\\
+\midrule
+Bùng nổ & Tuần cao nhất chiếm từ 50\,\% số sao & 311 (12,8\,\%)\\
+Đang lên & Tuần 7--12 từ 1,5 lần tuần 1--6 & 331 (13,6\,\%)\\
+Đang giảm & Tuần 1--6 từ 1,5 lần tuần 7--12 & 651 (26,7\,\%)\\
+Ổn định & Còn lại & 1.144 (46,9\,\%)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Mức độ tập trung}
+Hệ số Gini và tỷ trọng nhóm đứng đầu được tính chính xác từ phân bố tần suất số sự kiện, tránh sắp xếp toàn cục hàng triệu thực thể.
+
+\begin{table}[H]
+\centering
+\caption{Mức độ tập trung hoạt động toàn kỳ}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Thực thể, nhóm sự kiện} & \textbf{Gini} & \textbf{1\,\% đầu} & \textbf{10\,\% đầu}\\
+\midrule
+Tài khoản, tất cả & 0,811 & 55,3\,\% & 75,7\,\%\\
+Tài khoản, không phải bot & 0,742 & 39,0\,\% & 66,8\,\%\\
+Kho mã, tất cả sự kiện & 0,755 & 45,6\,\% & 71,0\,\%\\
+Kho mã, sự kiện không do bot & 0,705 & 41,3\,\% & 65,7\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Riêng \code{github-actions[bot]} tạo 17,03\,\% tổng sự kiện. Loại bot làm tỷ trọng của 10 tài khoản hoạt động nhất giảm từ 24,3\,\% xuống 2,5\,\%.
+
+\section{Issue và pull request}
+Toàn kỳ quan sát được 1.293.170 issue mở, 3.285.282 pull request mở và 2.198.544 pull request hợp nhất. Tỷ lệ hợp nhất trên số pull request đóng là 76,5\,\% (người: 78,7\,\%; bot: 72,6\,\%). Thời gian đến khi hợp nhất được tính chính xác vì sự kiện đóng mang theo thời điểm tạo: trung vị của người là 2,4 phút, phân vị 75 là 2,1 giờ và phân vị 90 là 52,6 giờ; trung vị của bot là 6 giây.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả pull request theo quan hệ của tác giả với kho mã (không phải bot)}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Quan hệ} & \textbf{Đã đóng} & \textbf{Tỷ lệ hợp nhất} & \textbf{Trung vị} & \textbf{Có đánh giá độc lập}\\
+\midrule
+OWNER & 916.821 & 75,5\,\% & 22 giây & 7,0\,\%\\
+CONTRIBUTOR & 361.689 & 85,2\,\% & 1,4 giờ & 22,4\,\%\\
+COLLABORATOR & 299.408 & 86,9\,\% & 5,8 phút & 15,7\,\%\\
+NONE & 137.997 & 59,5\,\% & 3,2 giờ & 14,6\,\%\\
+MEMBER & 118.347 & 89,9\,\% & 1,3 giờ & 22,9\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Liên kết issue--pull request được dựng từ tham chiếu đóng (\code{close}, \code{fix}, \code{resolve} kèm số) trong mô tả và bình luận. Trong số liên kết, 48,1\,\% trỏ tới issue quan sát được, 1,0\,\% trỏ tới pull request và 50,9\,\% trỏ tới số không quan sát được trong các giờ lấy mẫu. Pull request có issue liên kết được hợp nhất nhiều hơn (86,9\,\% so với 78,7\,\%) và lâu hơn (trung vị 2,6 giờ so với 2 phút). So sánh này mang tính mô tả, không kiểm soát theo kho mã hay tác giả.
+
+\section{Phân bố theo thời gian}
+Số sự kiện không do bot mỗi giờ lấy mẫu thấp nhất lúc 01:00 UTC (89.900) và cao nhất lúc 14:00 UTC (128.100); sự kiện bot theo chiều ngược lại (64.100 và 33.400). Cuối tuần, số người đóng góp mỗi ngày thấp hơn ngày thường khoảng 22\,\%, còn số sự kiện không do bot mỗi giờ thấp hơn khoảng 8\,\%.
+
+\section{Phát hiện tăng trưởng bất thường}
+Với kho mã, tuần và đại lượng $x$ (số sao hoặc số người đóng góp), gọi $\mu$, $\sigma$ là trung bình và độ lệch chuẩn của 4 tuần đủ liền trước:
+\[
+  z = \frac{x - \mu}{\max(\sigma,\ \sqrt{\mu},\ 1)}
+\]
+Cận dưới ở mẫu số ngăn nền rất nhỏ hoặc không đổi tạo ra điểm số lớn tuỳ ý. Một cặp kho mã--tuần bị đánh dấu khi (sao từ 20 và $z \ge 4$) hoặc (người đóng góp từ 10 và $z \ge 4$). Trong 12.075.868 cặp được đánh giá có 2.813 cặp bị đánh dấu (2.640 kho mã), mỗi tuần 308 đến 431 cặp. Ví dụ: \code{openai/gpt-oss} tuần 04/08 với 2.205 sao trên nền 0; \code{github/spec-kit} tuần 01/09 với 898 sao trên nền 0,3.
+
+Hai trường hợp cần thận trọng khi đọc danh sách: kho mã môn học tăng người đóng góp theo lịch học, và bất thường chỉ về sao mà không có người đóng góp (27,9\,\% số cặp) không thể gắn với hoạt động của dự án chỉ từ dữ liệu sự kiện.
+
+\section{Chỉ số phát triển cộng đồng}
+Số sao và số sự kiện đo sự chú ý và khối lượng, không cho biết dự án có được một nhóm rộng cùng chia việc, tương tác và quay lại hay không. Chỉ số phát triển cộng đồng (CDI) do đề tài định nghĩa đo bốn thuộc tính, tính theo kho mã và tháng trên người đóng góp, với $H$ người và $e_i$ sự kiện của người $i$.
+
+\begin{table}[H]
+\centering
+\caption{Bốn thành phần của chỉ số phát triển cộng đồng}
+\begin{tabularx}{\textwidth}{L{2.4cm}L{5.4cm}Y}
+\toprule
+\textbf{Thành phần} & \textbf{Công thức} & \textbf{Ý nghĩa}\\
+\midrule
+Độ rộng & $\min(1,\ \ln H / \ln 100)$ & Số người, lợi ích giảm dần\\
+Cân bằng & $-\sum p_i \ln p_i / \ln H$, $p_i = e_i/\sum e$ & Công việc chia đều đến đâu\\
+Tương tác & Tỷ lệ người có sự kiện thảo luận & Tham gia bàn luận, đánh giá\\
+Duy trì & Tỷ lệ người của tháng trước còn hoạt động & Tính liên tục của nhóm\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+CDI là trung bình của bốn thành phần, thuộc $[0,1]$, xác định khi $H \ge 5$ ở cả tháng hiện tại và tháng trước. Tháng 9 có 12.956 kho mã đủ điều kiện, trung vị CDI 0,61. Tương quan từng đôi giữa bốn thành phần nằm trong khoảng $-0,14$ đến 0,10, tức mỗi thành phần mang thông tin riêng.
+
+\begin{table}[H]
+\centering
+\caption{Theo dõi tháng 9 theo tứ phân vị CDI của tháng 8}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Tứ phân vị tháng 8} & \textbf{Số kho mã} & \textbf{Còn từ 5 người} & \textbf{Duy trì trung bình}\\
+\midrule
+1 (thấp nhất) & 3.448 & 64,3\,\% & 0,33\\
+2 & 3.448 & 72,7\,\% & 0,41\\
+3 & 3.447 & 80,2\,\% & 0,51\\
+4 (cao nhất) & 3.447 & 82,8\,\% & 0,66\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+CDI cao hơn đi kèm xác suất giữ được cộng đồng cao hơn, kể cả trong cùng dải quy mô; chênh lệch lớn nhất ở nhóm 5--9 người (68,0\,\% so với 56,8\,\%). Chỉ số không dự báo ổn định mức tăng số người đóng góp. Mức duy trì tăng theo tứ phân vị một phần là hiển nhiên vì duy trì là một thành phần của chỉ số.

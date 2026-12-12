@@ -1,0 +1,125 @@
+\chapter{Kiến trúc hệ thống}
+
+\section{Luồng dữ liệu}
+Hệ thống đi theo chuỗi: nguồn dữ liệu, thu nhận, kho đối tượng, lớp bảng, xử lý phân tán, phục vụ truy vấn và dashboard (Hình~\ref{fig:luong}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=1.15cm, text width=2.9cm},
+  store/.style={box, fill=black!8},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}]
+  \node[box] (gh) {GH Archive\\tệp \texttt{.json.gz} theo giờ};
+  \node[box, right=1.0cm of gh] (dl) {Bộ tải\\Kubernetes Job};
+  \node[store, right=1.0cm of dl] (raw) {Lớp gốc\\SeaweedFS\\bucket \code{gh-raw}};
+  \node[box, below=1.2cm of raw] (spark) {Apache Spark\\trên Kubernetes};
+  \node[store, left=1.0cm of spark] (lake) {Bảng Iceberg\\bucket \code{gh-lake}};
+  \node[box, left=1.0cm of lake] (trino) {Trino\\SQL};
+  \node[box, below=1.2cm of trino] (superset) {Apache Superset\\dashboard};
+  \node[store, below=1.2cm of lake] (pg) {PostgreSQL\\manifest, catalog};
+  \draw[arr] (gh) -- (dl);
+  \draw[arr] (dl) -- (raw);
+  \draw[arr] (raw) -- (spark);
+  \draw[arr] (spark) -- (lake);
+  \draw[arr] (lake) -- (trino);
+  \draw[arr] (trino) -- (superset);
+  \draw[arr, dashed] (pg) -- (lake);
+\end{tikzpicture}
+\caption{Luồng dữ liệu của hệ thống}
+\label{fig:luong}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Các giai đoạn xử lý và tính lặp lại an toàn}
+\begin{tabularx}{\textwidth}{L{2.1cm}L{3.4cm}L{2.6cm}Y}
+\toprule
+\textbf{Giai đoạn} & \textbf{Đầu vào, đầu ra} & \textbf{Đơn vị công việc} & \textbf{Khi chạy lại}\\
+\midrule
+Thu nhận & Danh sách giờ $\rightarrow$ đối tượng gốc, manifest & Một tệp theo giờ & Bỏ qua tệp đã có mã kiểm tra hợp lệ\\
+Tinh chế & Đối tượng gốc $\rightarrow$ bảng silver & Lô 2 ngày & Ghi đè đúng các phân vùng ngày bằng một commit cho mỗi bảng\\
+Tổng hợp & Bảng silver $\rightarrow$ bảng gold & Phân vùng tháng hoặc cả bảng & Ghi đè phân vùng hoặc thay bảng nguyên tử\\
+Phục vụ & Bảng silver, gold $\rightarrow$ kết quả SQL & Truy vấn & Chỉ đọc\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Triển khai}
+Hệ thống chạy trên một cluster k3s tạo bằng k3d, gồm một nút điều khiển và ba nút tính toán, bên trong máy ảo WSL2 (Debian, 12 vCPU, 12\,GB RAM) của một máy Windows 11 có 16 CPU logic và 16\,GB RAM.
+
+\begin{table}[H]
+\centering
+\caption{Vai trò các nút}
+\begin{tabularx}{\textwidth}{L{3cm}L{3.5cm}Y}
+\toprule
+\textbf{Nút} & \textbf{Nhãn} & \textbf{Thành phần}\\
+\midrule
+\code{server-0} & \code{role=stateful} & SeaweedFS (master, filer/S3, hai volume server), PostgreSQL, Spark Operator, History Server\\
+\code{agent-0} đến \code{agent-2} & \code{role=compute} & Driver và executor Spark, pod tải dữ liệu, Trino, Superset\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Dịch vụ có trạng thái được ghim vào nút điều khiển, nên việc dừng một nút tính toán kiểm tra được khả năng phục hồi tính toán mà không làm mất dữ liệu.
+
+Kho đối tượng có hai tầng sau cùng một điểm cuối S3. Tầng gốc nằm trên thư mục NTFS của máy chủ: dữ liệu lớn, ghi một lần và đọc tuần tự. Tầng bảng nằm trên đĩa của máy ảo: nhỏ hơn và được đọc chọn lọc với nhiều lần đọc ngẫu nhiên. Thông lượng một luồng đo với đối tượng 81\,MB: tầng gốc ghi 61\,MB/s và đọc 200\,MB/s; tầng bảng ghi 170\,MB/s và đọc 580\,MB/s.
+
+Bucket dữ liệu gốc bật S3 Object Lock ở chế độ GOVERNANCE với thời hạn giữ 180 ngày. Thông tin xác thực thông thường không xoá hay thay được phiên bản đã ghi.
+
+\section{Lựa chọn thành phần}
+Toàn bộ thành phần là phần mềm mã nguồn mở.
+
+\begin{longtable}{L{2.4cm}L{3.1cm}L{8.6cm}}
+\caption{Lựa chọn thành phần và lý do}\\
+\toprule
+\textbf{Vai trò} & \textbf{Lựa chọn} & \textbf{Lý do, phương án đã cân nhắc}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Vai trò} & \textbf{Lựa chọn} & \textbf{Lý do, phương án đã cân nhắc}\\
+\midrule
+\endhead
+Kubernetes & k3s qua k3d & Tốn ít bộ nhớ, lập lịch nhiều nút, dừng được nút để tiêm lỗi. So với kind, minikube.\\
+Kho đối tượng & SeaweedFS & Giấy phép Apache 2.0, có image được bảo trì, hỗ trợ S3 và Object Lock, gắn nhãn đĩa để chia tầng. So với MinIO (không còn phát hành image cộng đồng), Garage, Ceph.\\
+Thu nhận & Python, Kubernetes Job & Tải theo lô một danh sách cố định không cần bộ lập lịch riêng; hàng đợi công việc có thời hạn thuê trong PostgreSQL. So với Airflow, NiFi.\\
+Định dạng bảng & Apache Iceberg & Spark và Trino đều hỗ trợ, commit theo snapshot nguyên tử, phân vùng ẩn và tiến hoá phân vùng. So với Delta Lake, Hudi, Parquet thuần.\\
+Catalog & Iceberg JDBC trên PostgreSQL & Không thêm dịch vụ JVM; dùng chung PostgreSQL. So với Hive Metastore, Nessie.\\
+Xử lý & Apache Spark 3.5 & Tổng hợp theo lô, kế hoạch thực thi và Adaptive Query Execution là trọng tâm phân tích; khai báo công việc bằng \code{SparkApplication}. So với Flink, Dask.\\
+Truy vấn & Trino & Đọc trực tiếp bảng Iceberg, không sao chép dữ liệu. So với ClickHouse, Druid, DuckDB.\\
+Dashboard & Apache Superset & Kết nối Trino sẵn có, nhiều loại biểu đồ. So với Grafana, Metabase.\\
+Quan sát & Spark History Server, metrics-server & Đủ số liệu stage, task, CPU và bộ nhớ với chi phí thấp hơn nhiều so với một ngăn xếp giám sát đầy đủ.\\
+\bottomrule
+\end{longtable}
+
+\section{Chế độ vận hành}
+Bộ nhớ máy ảo không đủ cho toàn bộ thành phần cùng lúc, nên cluster chạy một trong hai chế độ; khi chuyển chế độ, các triển khai không dùng được thu về 0 bản sao.
+
+\begin{table}[H]
+\centering
+\caption{Hai chế độ vận hành}
+\begin{tabularx}{\textwidth}{L{3cm}Y}
+\toprule
+\textbf{Chế độ} & \textbf{Thành phần đang chạy}\\
+\midrule
+Xử lý & Kho đối tượng, PostgreSQL, Spark Operator, một ứng dụng Spark (driver và 3 executor, mỗi executor 2 vCPU)\\
+Phục vụ & Kho đối tượng, PostgreSQL, Trino (coordinator và 1 worker), Superset; khi đo truy vấn dùng 2 worker và tắt Superset\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Cơ chế chịu lỗi}
+\begin{table}[H]
+\centering
+\caption{Cơ chế phục hồi theo loại lỗi}
+\begin{tabularx}{\textwidth}{L{3.6cm}Y}
+\toprule
+\textbf{Lỗi} & \textbf{Cơ chế}\\
+\midrule
+Mất pod executor & Spark xếp lịch lại task, tính lại dữ liệu shuffle đã mất theo chuỗi phụ thuộc; Kubernetes tạo executor thay thế\\
+Mất nút tính toán & Như mất executor, phát hiện sau thời hạn heartbeat 120\,s; các executor còn lại có thể hoàn thành công việc\\
+Mất driver khi đang ghi & Tệp chưa commit không được bảng tham chiếu; commit nguyên tử theo từng bảng; chạy lại ghi đè đúng các phân vùng\\
+Mất pod tải dữ liệu & Hết thời hạn thuê thì công việc trở lại hàng đợi; tệp đã lưu được bỏ qua nhờ mã kiểm tra\\
+Mất worker Trino & Truy vấn đang chạy bị lỗi và được gửi lại\\
+\bottomrule
+\end{tabularx}
+\end{table}
