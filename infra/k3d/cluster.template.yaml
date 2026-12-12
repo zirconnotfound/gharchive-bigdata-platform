@@ -6,10 +6,10 @@ metadata:
 servers: 1
 agents: 3
 image: rancher/k3s:v1.35.10-k3s1
-# Fixed subnet: k3d assigns static node IPs, so nodes keep their IP after a Docker/VM restart (D-023).
+# Fixed subnet: k3d assigns static node IPs, so nodes keep their IP after a Docker or host restart (D-023).
 subnet: "172.28.0.0/16"
 volumes:
-  # Raw tier: SeaweedFS volume-raw data directory on host NTFS (decision D-019).
+  # Raw tier: SeaweedFS volume-raw data directory on the host (decision D-019).
   - volume: "${RAW_STORE_DIR}:/mnt/raw-store"
     nodeFilters:
       - server:0

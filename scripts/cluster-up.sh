@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create the k3d cluster (idempotent). Run inside WSL Debian.
+# Create the k3d cluster (idempotent). Run on Linux.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 export PATH="$HOME/.local/bin:$PATH"

@@ -1,7 +1,7 @@
 # SeaweedFS object storage (decisions D-019, D-020):
 #   master         volume placement / id assignment
-#   volume-raw     disk tag "hdd", data on host NTFS (hostPath /mnt/raw-store, bind-mounted by k3d)
-#   volume-lake    disk tag "ssd", data on a VM-local persistent volume
+#   volume-raw     disk tag "hdd", data on the host (hostPath /mnt/raw-store, bind-mounted by k3d)
+#   volume-lake    disk tag "ssd", data on a cluster-local persistent volume
 #   filer          namespace metadata + S3 gateway (NodePort 30833)
 apiVersion: v1
 kind: Service

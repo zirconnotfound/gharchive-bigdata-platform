@@ -1,4 +1,4 @@
-# Entry points. Run inside WSL/Linux from the project root.
+# Entry points. Run on Linux from the project root.
 SHELL := /bin/bash
 export PATH := $(HOME)/.local/bin:$(PATH)
 START ?= 2025-07-01

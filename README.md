@@ -5,7 +5,7 @@ downloader → S3 object store (SeaweedFS) → Apache Iceberg → Apache Spark �
 
 ## Run
 
-Requirements and tool installation: `docs/public/07-setup-guide.md`. Inside WSL/Linux, from this directory:
+Requirements and tool installation: `docs/public/07-setup-guide.md`. On Linux, from this directory:
 
 ```bash
 make demo          # end-to-end: cluster, ingestion, silver, gold, SQL serving, verified dashboards
