@@ -34,5 +34,5 @@ make help          # individual steps
 |---|---|
 | Problem, data and design | `01-problem-statement`, `02-dataset-report`, `03-architecture`, `04-data-model`, `15-event-schema` |
 | Planning | `05-experiment-plan`, `06-capacity-estimate` |
-| Build and use | `07-setup-guide`, `08-transformation-spec`, `09-analytics-spec`, `10-query-catalog`, `11-dashboard-guide` |
+| Build and use | `07-setup-guide`, `08-transformation-spec`, `09-analytics-spec`, `10-query-catalog`, `11-dashboard-guide`, `18-demo-script` |
 | Experiments | `12-storage-format`, `13-partitioning`, `14-scalability`, `16-fault-tolerance`, `17-execution-plan-analysis` |
