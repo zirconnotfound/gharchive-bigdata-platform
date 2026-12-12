@@ -4,7 +4,7 @@ Five component failures were injected while work was in progress: an executor po
 
 ## 1. Environment and method
 
-The k3d cluster had one server node and three agent nodes on one physical host (WSL2 VM with 12 vCPU and 12 GB RAM).
+The k3d cluster had one server node and three agent nodes on one physical host, with 12 CPUs and 12 GB RAM assigned to the cluster.
 
 | Workload | Input | Configuration | Reference result |
 |---|---|---|---|

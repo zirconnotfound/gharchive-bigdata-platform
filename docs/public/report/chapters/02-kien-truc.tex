@@ -45,7 +45,7 @@ Phục vụ & Bảng silver, gold $\rightarrow$ kết quả SQL & Truy vấn & C
 \end{table}
 
 \section{Triển khai}
-Hệ thống chạy trên một cluster k3s tạo bằng k3d, gồm một nút điều khiển và ba nút tính toán, bên trong máy ảo WSL2 (Debian, 12 vCPU, 12\,GB RAM) của một máy Windows 11 có 16 CPU logic và 16\,GB RAM.
+Hệ thống chạy trên một cluster k3s tạo bằng k3d, gồm một nút điều khiển và ba nút tính toán, trên một máy có 16 CPU logic và 16\,GB RAM; cluster được cấp 12 CPU và 12\,GB RAM.
 
 \begin{table}[H]
 \centering
@@ -62,7 +62,7 @@ Hệ thống chạy trên một cluster k3s tạo bằng k3d, gồm một nút �
 
 Dịch vụ có trạng thái được ghim vào nút điều khiển, nên việc dừng một nút tính toán kiểm tra được khả năng phục hồi tính toán mà không làm mất dữ liệu.
 
-Kho đối tượng có hai tầng sau cùng một điểm cuối S3. Tầng gốc nằm trên thư mục NTFS của máy chủ: dữ liệu lớn, ghi một lần và đọc tuần tự. Tầng bảng nằm trên đĩa của máy ảo: nhỏ hơn và được đọc chọn lọc với nhiều lần đọc ngẫu nhiên. Thông lượng một luồng đo với đối tượng 81\,MB: tầng gốc ghi 61\,MB/s và đọc 200\,MB/s; tầng bảng ghi 170\,MB/s và đọc 580\,MB/s.
+Kho đối tượng có hai tầng sau cùng một điểm cuối S3. Tầng gốc nằm trên một thư mục của máy chủ: dữ liệu lớn, ghi một lần và đọc tuần tự. Tầng bảng nằm trên volume bền vững của cluster: nhỏ hơn và được đọc chọn lọc với nhiều lần đọc ngẫu nhiên.
 
 Bucket dữ liệu gốc bật S3 Object Lock ở chế độ GOVERNANCE với thời hạn giữ 180 ngày. Thông tin xác thực thông thường không xoá hay thay được phiên bản đã ghi.
 
@@ -92,7 +92,7 @@ Quan sát & Spark History Server, metrics-server & Đủ số liệu stage, task
 \end{longtable}
 
 \section{Chế độ vận hành}
-Bộ nhớ máy ảo không đủ cho toàn bộ thành phần cùng lúc, nên cluster chạy một trong hai chế độ; khi chuyển chế độ, các triển khai không dùng được thu về 0 bản sao.
+Bộ nhớ cấp cho cluster không đủ cho toàn bộ thành phần cùng lúc, nên cluster chạy một trong hai chế độ; khi chuyển chế độ, các triển khai không dùng được thu về 0 bản sao.
 
 \begin{table}[H]
 \centering

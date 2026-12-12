@@ -4,20 +4,18 @@
 
 | Item | Requirement |
 |---|---|
-| Host | Windows 11 with WSL2, ≥ 16 GB RAM, ≥ 12 logical CPUs, ≥ 80 GB free disk (about 90 GB at the peak of the storage-format experiments) |
-| WSL distribution | Debian 13 with systemd enabled (`/etc/wsl.conf`: `[boot] systemd=true`) |
-| WSL resources (`%UserProfile%\.wslconfig`) | `memory=12GB`, `processors=12`, `swap=16GB` |
+| Host | ≥ 16 GB RAM, ≥ 12 logical CPUs, ≥ 80 GB free disk (about 90 GB at the peak of the storage-format experiments) |
+| Operating system | Linux (Debian 13) with systemd |
+| Resources for the cluster | 12 GB RAM, 12 CPUs, 16 GB swap |
 | Network | HTTPS access to `data.gharchive.org`, Docker Hub, Maven Central, GitHub releases |
 
-All commands below run inside the Debian distribution from the repository root.
+All commands below run in a shell from the repository root.
 
 **Quick start.** After sections 1 and 3, one command runs the whole flow from download to verified dashboards (section 11):
 
 ```bash
 make demo
 ```
-
-**Keeping the distribution running.** WSL terminates an idle distribution about 15 seconds after the last `wsl.exe` session ends, even when services are running. This stops the cluster. Keep one session open, for example a hidden `wsl.exe -d Debian -- sleep infinity` started from Windows. Alternatively, set `instanceIdleTimeout=-1` under `[general]` in `.wslconfig`.
 
 ## 2. Software versions
 
@@ -39,7 +37,7 @@ make demo
 | Apache Superset | 6.1.0 with trino 0.340.0 and psycopg2-binary 2.9.10 | `apache/superset`, PyPI |
 | Playwright (dashboard verification) | 1.55.0 with Chromium | PyPI |
 
-## 3. Install tools in WSL
+## 3. Install tools
 
 ```bash
 # as root: Docker Engine
@@ -97,7 +95,7 @@ bash scripts/storage-up.sh
 2. Build the downloader image `bdsp/ingest:0.2` and load it into the nodes.
 3. Deploy PostgreSQL and SeaweedFS:
    - master;
-   - volume server `volume-raw` (disk tag `hdd`, host NTFS);
+   - volume server `volume-raw` (disk tag `hdd`, host directory);
    - volume server `volume-lake` (disk tag `ssd`, 40 Gi persistent volume);
    - filer with S3 gateway.
    All are pinned to the server node.

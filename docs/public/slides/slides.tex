@@ -1,0 +1,572 @@
+% Presentation slides. Compile with XeLaTeX: latexmk -xelatex slides.tex
+% Images are shared with the final report (../report/images).
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage{fontspec}
+\setsansfont{texgyreheros}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmonofont{texgyrecursor}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\usepackage{booktabs, array, tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18,
+  /pgf/number format/use comma,
+  /pgf/number format/1000 sep={.}}
+% Defined here: a # inside a frame body breaks beamer.
+\pgfplotsset{swatch legend/.style={legend image code/.code={\draw[##1] (0mm,-1mm) rectangle (3mm,1mm);}}}
+\usepackage{xurl}
+\newcommand{\code}{\nolinkurl}
+\graphicspath{{../report/images/}}
+
+\definecolor{hustred}{HTML}{C8102E}
+\definecolor{hustyellow}{HTML}{F3C30C}
+\definecolor{serieA}{HTML}{257DE0}
+\definecolor{serieB}{HTML}{F47230}
+\definecolor{soft}{HTML}{F5F5F4}
+\definecolor{grid}{HTML}{DDDDDA}
+
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=black, bg=white}
+\setbeamercolor{structure}{fg=hustred}
+\setbeamercolor{frametitle}{fg=white, bg=hustred}
+\setbeamerfont{frametitle}{series=\bfseries, size=\large}
+\setbeamercolor{accent}{bg=hustyellow}
+\setbeamertemplate{itemize item}{\color{hustred}\rule[0.25ex]{0.9ex}{0.9ex}}
+\setbeamertemplate{itemize subitem}{\color{hustred}--}
+\setbeamersize{text margin left=7mm, text margin right=7mm}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth, leftskip=7mm, ht=8.5mm, dp=3.5mm]{frametitle}
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth, ht=1.2mm]{accent}\end{beamercolorbox}}
+\setbeamertemplate{footline}{%
+  \hspace{7mm}{\tiny IT4931 -- Nền tảng dữ liệu lớn GH Archive}\hfill
+  {\tiny\insertframenumber}\hspace{5mm}\vspace{2mm}}
+
+% Stat tile: large value, short label.
+\newcommand{\tile}[2]{%
+  \begin{tikzpicture}
+    \node[fill=soft, minimum width=33mm, minimum height=17mm, align=center, inner sep=1mm]
+      {{\LARGE\bfseries #1}\\[1mm]{\scriptsize #2}};
+  \end{tikzpicture}}
+\newcommand{\takeaway}[1]{%
+  \par\vspace{2mm}\noindent
+  \colorbox{soft}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small #1}}}
+
+\begin{document}
+
+% ---------------------------------------------------------------- title
+\begin{frame}[plain]
+  \centering
+  {\small\bfseries ĐẠI HỌC BÁCH KHOA HÀ NỘI\\ TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}\\[4mm]
+  \includegraphics[height=17mm]{hust-soict.png}\\[3mm]
+  {\color{hustred}\rule{0.9\paperwidth}{0.6mm}}\\[3mm]
+  {\LARGE\bfseries Khai phá hệ sinh thái mã nguồn mở toàn cầu}\\[2mm]
+  {\large Nền tảng xử lý dữ liệu lớn trên GH Archive}\\[3mm]
+  {\color{hustyellow}\rule{0.9\paperwidth}{0.6mm}}\\[3mm]
+  {\small Học phần IT4931 -- Lưu trữ và xử lý dữ liệu lớn}\\[2mm]
+  {\small Sinh viên: Nguyễn Công Sơn -- 20230061}\\[2mm]
+  {\scriptsize Hà Nội, tháng 12 năm 2026}
+\end{frame}
+
+% ---------------------------------------------------------------- problem
+\begin{frame}{Bài toán}
+  Làm thế nào để một nền tảng dữ liệu có khả năng mở rộng mô tả được \textbf{sự tiến hoá của hệ sinh thái
+  mã nguồn mở} và phát hiện các kho mã, cộng đồng \textbf{thay đổi nhanh}?
+  \vspace{2mm}
+  \begin{columns}[T]
+    \column{0.56\textwidth}
+    \textbf{Câu hỏi phân tích}
+    \begin{enumerate}\footnotesize
+      \item Phân bố hoạt động theo loại sự kiện và thời gian
+      \item Người đóng góp duy nhất và mẫu hoạt động
+      \item Quỹ đạo tăng trưởng của kho mã
+      \item Mức độ tập trung hoạt động
+      \item Quan hệ giữa issue và pull request
+      \item Thời điểm hoạt động, tăng trưởng bất thường
+      \item Kho mã xây dựng được cộng đồng
+    \end{enumerate}
+    \column{0.42\textwidth}
+    \textbf{Yêu cầu hệ thống}
+    \begin{itemize}\footnotesize
+      \item Tải tự động, chạy lại không trùng
+      \item Giữ nguyên tệp gốc
+      \item Bảng Iceberg/Parquet có phân vùng
+      \item Xử lý phân tán và truy vấn SQL
+      \item Dashboard tương tác
+      \item Thí nghiệm định lượng
+      \item Chạy trên Kubernetes, tái lập được
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- data
+\begin{frame}{Dữ liệu: GH Archive, 07--09/2025}
+  \centering
+  \tile{552}{tệp theo giờ}\hfill
+  \tile{44,56 GB}{JSON nén gzip}\hfill
+  \tile{85,3 triệu}{sự kiện duy nhất}\hfill
+  \tile{15}{loại sự kiện}
+  \vspace{4mm}
+  \begin{itemize}\small
+    \item Bán cấu trúc, không đồng nhất: phần vỏ chung giống nhau, \code{payload} khác theo loại, lồng tới 5 cấp.
+    \item \textbf{Chọn kỳ:} từ 10/2025 nguồn cắt bớt nội dung sự kiện (ví dụ PushEvent mất thông tin commit).
+    \item \textbf{Lấy mẫu 6 giờ mỗi ngày}, cách đều 4 giờ, xoay vòng: chuỗi ngày liên tục, đủ 24 giờ sau 4 ngày.
+    \item Toàn bộ 3 tháng là khoảng 178 GB nén, vượt giới hạn lưu trữ của máy dùng cho đề tài.
+  \end{itemize}
+  \takeaway{Mọi số đếm trong bài là số quan sát được trong các giờ được lấy mẫu.}
+\end{frame}
+
+% ---------------------------------------------------------------- architecture
+\begin{frame}{Kiến trúc}
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw=black!55, rounded corners=2pt, align=center, font=\footnotesize, minimum height=12mm,
+      text width=27mm, fill=white},
+    store/.style={box, fill=hustyellow!30},
+    engine/.style={box, fill=serieA!18},
+    arr/.style={-{Stealth[length=2mm]}, thick}]
+    \node[box] (gh) {GH Archive\\\texttt{.json.gz} theo giờ};
+    \node[engine, right=10mm of gh] (dl) {Bộ tải Python\\Kubernetes Job};
+    \node[store, right=10mm of dl] (raw) {\textbf{Lớp gốc}\\SeaweedFS \code{gh-raw}};
+    \node[engine, below=9mm of raw] (spark) {Apache Spark 3.5\\trên Kubernetes};
+    \node[store, left=10mm of spark] (lake) {\textbf{Bảng Iceberg}\\silver, gold};
+    \node[engine, left=10mm of lake] (trino) {Trino\\SQL};
+    \node[box, below=9mm of trino] (ss) {Apache Superset\\dashboard};
+    \node[store, below=9mm of lake] (pg) {PostgreSQL\\manifest, catalog};
+    \draw[arr] (gh) -- (dl);   \draw[arr] (dl) -- (raw);    \draw[arr] (raw) -- (spark);
+    \draw[arr] (spark) -- (lake); \draw[arr] (lake) -- (trino); \draw[arr] (trino) -- (ss);
+    \draw[arr, dashed] (pg) -- (lake);
+  \end{tikzpicture}
+  \takeaway{k3d: 1 node lưu trữ + 3 node tính toán trên một máy (12 CPU, 12 GB). Xử lý và phục vụ dùng chung
+  bộ nhớ nên chạy luân phiên. Toàn bộ là phần mềm mã nguồn mở.}
+\end{frame}
+
+% ---------------------------------------------------------------- ingestion
+\begin{frame}{Thu nhận và chất lượng dữ liệu}
+  \begin{columns}[T]
+    \column{0.51\textwidth}
+    \textbf{Thu nhận}
+    \begin{itemize}\small
+      \item Manifest trong PostgreSQL, 16 pod tải song song
+      \item Nhận việc bằng \texttt{FOR UPDATE SKIP LOCKED}, thời hạn thuê 15 phút
+      \item Giải nén toàn bộ để kiểm tra gzip và đếm sự kiện
+      \item Lưu kèm SHA-256, chạy lại bỏ qua tệp đã có
+      \item Bucket gốc bật \textbf{Object Lock} (GOVERNANCE, 180 ngày)
+    \end{itemize}
+    \column{0.47\textwidth}
+    \textbf{Kiểm tra toàn kỳ}\\[1mm]
+    {\footnotesize
+    \begin{tabularx}{\linewidth}{Xr}
+      \toprule
+      Dòng đọc từ tệp gốc & 85.280.358\\
+      Dòng hỏng, thiếu khoá & 0\\
+      Trùng \code{event_id} bị loại & 6\\
+      Sự kiện sau tinh chế & 85.280.352\\
+      Bảng theo loại khớp số dòng & 9/9\\
+      \bottomrule
+    \end{tabularx}}
+  \end{columns}
+  \takeaway{Địa chỉ thư của tác giả commit có trong tệp gốc nhưng không được đọc vào lớp tinh chế.}
+\end{frame}
+
+% ---------------------------------------------------------------- model
+\begin{frame}{Ba tầng dữ liệu}
+  \centering
+  {\small
+  \begin{tabularx}{\linewidth}{>{\bfseries}p{18mm}X>{\raggedright\arraybackslash}p{42mm}}
+    \toprule
+    Tầng & \textbf{Nội dung} & \textbf{Định dạng}\\
+    \midrule
+    Gốc & Tệp nguyên bản theo giờ, không sửa đổi & JSON gzip, Object Lock\\[1mm]
+    Silver & Bảng sự kiện chung và 9 bảng theo nhóm loại; khử trùng theo \code{event_id} &
+      Iceberg/Parquet, phân vùng theo ngày\\[1mm]
+    Gold & 15 bảng tổng hợp cho phân tích và dashboard & Iceberg/Parquet\\
+    \bottomrule
+  \end{tabularx}}
+  \vspace{3mm}
+  \begin{itemize}\small
+    \item Đọc theo lược đồ khai báo tường minh: trường lạ được bỏ qua, loại sự kiện lạ vẫn vào bảng chung.
+    \item Ghi đè đúng phân vùng bằng một commit cho mỗi bảng nên chạy lại an toàn.
+    \item Lớp silver nhỏ hơn dữ liệu gốc đã nén \textbf{6,9 lần}.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------- activity
+\begin{frame}{Hoạt động trên toàn kỳ}
+  \begin{columns}[c]
+    \column{0.6\textwidth}
+    \begin{tikzpicture}
+      \begin{axis}[xbar, width=0.92\linewidth, height=56mm, xmin=0, xmax=76, bar width=4.5mm,
+        symbolic y coords={Còn lại, Watch, IssueComment, PullRequest, Create, Push}, ytick=data,
+        axis x line=none, axis y line*=left, y tick style={draw=none},
+        tick label style={font=\scriptsize}, enlarge y limits=0.1,
+        nodes near coords, nodes near coords style={font=\scriptsize, /pgf/number format/.cd, fixed,
+          fixed zerofill, precision=1, use comma}]
+        \addplot[fill=serieA, draw=none] coordinates {(10.4,Còn lại) (3.4,Watch) (3.8,IssueComment)
+          (7.3,PullRequest) (11.9,Create) (63.2,Push)};
+      \end{axis}
+    \end{tikzpicture}\\
+    {\scriptsize Tỷ lệ sự kiện theo loại (\%)}
+    \column{0.37\textwidth}
+    \centering
+    \tile{12,2 triệu}{kho mã}\par\vspace{1mm}
+    \tile{4,72 triệu}{người đóng góp}\par\vspace{1mm}
+    \tile{26,97\,\%}{từ tài khoản \texttt{[bot]}}
+  \end{columns}
+  \takeaway{Kho mã hoạt động theo tuần tăng từ 1,48 lên 1,56 triệu; tỷ lệ sự kiện không do bot giảm từ
+  75,42\,\% (tháng 7) xuống 70,87\,\% (tháng 9).}
+\end{frame}
+
+% ---------------------------------------------------------------- concentration
+\begin{frame}{Mức độ tập trung và pull request}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \textbf{Tập trung} (không tính bot)\\[1mm]
+    {\small
+    \begin{tabular}{lrr}
+      \toprule
+      & Tài khoản & Kho mã\\
+      \midrule
+      Hệ số Gini & 0,742 & 0,705\\
+      1\,\% đứng đầu & 39,0\,\% & 41,3\,\%\\
+      10\,\% đứng đầu & 66,8\,\% & 65,7\,\%\\
+      \bottomrule
+    \end{tabular}}
+    \begin{itemize}\small
+      \item Riêng \code{github-actions[bot]} tạo 17,03\,\% sự kiện.
+    \end{itemize}
+    \column{0.47\textwidth}
+    \textbf{Pull request}
+    \begin{itemize}\small
+      \item 3,29 triệu mở, 2,20 triệu hợp nhất
+      \item Tỷ lệ hợp nhất khi đóng 76,5\,\% (người 78,7\,\%, bot 72,6\,\%)
+      \item Trung vị thời gian hợp nhất: người 2,4 phút, bot 6 giây
+      \item Có issue liên kết: hợp nhất nhiều hơn (86,9\,\%) và lâu hơn (2,6 giờ)
+    \end{itemize}
+  \end{columns}
+  \takeaway{Liên kết issue--pull request dựng từ từ khoá đóng trong mô tả và bình luận; so sánh mang tính mô tả.}
+\end{frame}
+
+% ---------------------------------------------------------------- growth and community
+\begin{frame}{Tăng trưởng bất thường và phát triển cộng đồng}
+  \begin{columns}[T]
+    \column{0.47\textwidth}
+    \textbf{Bất thường theo tuần}
+    \begin{itemize}\small
+      \item So với 4 tuần liền trước:\\
+        $z = \dfrac{x-\mu}{\max(\sigma,\sqrt{\mu},1)} \ge 4$
+      \item 2.813 cặp kho mã--tuần bị đánh dấu
+      \item \code{openai/gpt-oss} tuần 04/08: 2.205 sao trên nền 0
+      \item Chỉ tăng sao thì cần xem xét thủ công
+    \end{itemize}
+    \column{0.5\textwidth}
+    \textbf{Chỉ số phát triển cộng đồng (CDI)}
+    \begin{itemize}\small
+      \item Trung bình của độ rộng, cân bằng, tương tác, duy trì
+      \item Tính theo kho mã và tháng, từ 5 người đóng góp
+    \end{itemize}
+    \vspace{1mm}
+    {\small
+    \begin{tabular}{lr}
+      \toprule
+      CDI tháng 8 (tứ phân vị) & Còn $\ge$ 5 người\\
+      \midrule
+      1 (thấp nhất) & 64,3\,\%\\
+      2 & 72,7\,\%\\
+      3 & 80,2\,\%\\
+      4 (cao nhất) & 82,8\,\%\\
+      \bottomrule
+    \end{tabular}}
+  \end{columns}
+  \takeaway{CDI cao đi kèm khả năng giữ cộng đồng cao hơn; chỉ số không dự báo ổn định mức tăng người đóng góp.}
+\end{frame}
+
+% ---------------------------------------------------------------- serving
+\begin{frame}{Phục vụ truy vấn và dashboard}
+  \begin{columns}[T]
+    \column{0.49\textwidth}
+    \centering
+    \adjincludegraphics[width=.86\linewidth, trim={{.172\width} {.703\height} {.0125\width} {.054\height}}, clip]{dashboard-ecosystem.png}\\
+    {\scriptsize GitHub Ecosystem Overview}
+    \column{0.49\textwidth}
+    \centering
+    \adjincludegraphics[width=.92\linewidth, trim={{.172\width} {.729\height} {.0125\width} {.066\height}}, clip]{dashboard-community.png}\\
+    {\scriptsize Repositories and Community}
+  \end{columns}
+  \takeaway{Trino đọc trực tiếp bảng Iceberg. Superset có 2 dashboard, 24 biểu đồ, 4 bộ lọc trên các bảng gold,
+  được kiểm tra tự động bằng trình duyệt không giao diện.}
+\end{frame}
+
+% ---------------------------------------------------------------- storage format
+\begin{frame}{Thí nghiệm: định dạng lưu trữ}
+  \begin{columns}[c]
+    \column{0.66\textwidth}
+    \begin{tikzpicture}
+      \begin{axis}[ybar, width=\linewidth, height=56mm, ymin=0, ymax=135, bar width=4mm,
+        ylabel={Giây}, label style={font=\scriptsize}, tick label style={font=\scriptsize},
+        axis lines*=left, ymajorgrids, grid style={grid},
+        symbolic x coords={gzip suy luận, gzip tường minh, Parquet chuỗi, Parquet có kiểu, Iceberg},
+        xtick=data, x tick label style={text width=17mm, align=center}, enlarge x limits=0.13,
+        legend style={at={(0.5,1.02)}, anchor=south, font=\scriptsize, draw=none}, legend columns=2,
+        swatch legend,
+        nodes near coords, nodes near coords style={font=\tiny, text=black, /pgf/number format/.cd, fixed,
+          precision=0}]
+        \addplot[fill=serieA, draw=none] coordinates {(gzip suy luận,85.43) (gzip tường minh,36.17)
+          (Parquet chuỗi,10.29) (Parquet có kiểu,10.12) (Iceberg,9.64)};
+        \addplot[fill=serieB, draw=none] coordinates {(gzip suy luận,115.82) (gzip tường minh,50.78)
+          (Parquet chuỗi,38.20) (Parquet có kiểu,14.88) (Iceberg,12.55)};
+        \legend{Đếm sự kiện, Hợp nhất pull request}
+      \end{axis}
+    \end{tikzpicture}
+    \column{0.32\textwidth}
+    {\small
+    \begin{tabular}{lr}
+      \toprule
+      Mẫu một tuần & GB\\
+      \midrule
+      JSON gzip & 3,104\\
+      Parquet chuỗi & 2,362\\
+      Parquet có kiểu & 0,184\\
+      Iceberg & 0,188\\
+      \bottomrule
+    \end{tabular}}\\[1mm]
+    {\scriptsize Bản có kiểu chỉ gồm hai bảng truy vấn dùng đến.}
+  \end{columns}
+  \takeaway{Chiếu cột giảm lượng đọc của truy vấn đếm từ 3,11 GB xuống vài MB. Giữ \code{payload} dạng chuỗi
+  vẫn chậm khi phải đọc trường lồng nhau.}
+\end{frame}
+
+% ---------------------------------------------------------------- partitioning
+\begin{frame}{Thí nghiệm: bố cục phân vùng}
+  \begin{columns}[c]
+    \column{0.55\textwidth}
+    \begin{tikzpicture}
+      \begin{axis}[xbar, width=0.82\linewidth, height=48mm, xmin=0, xmax=7.2, bar width=4.5mm,
+        symbolic y coords={Phân mảnh, Ngày + loại, Ngày, Tháng + bucket}, ytick=data,
+        axis x line=none, axis y line*=left, y tick style={draw=none},
+        tick label style={font=\scriptsize}, enlarge y limits=0.18,
+        nodes near coords, nodes near coords style={font=\scriptsize, /pgf/number format/.cd, fixed,
+          fixed zerofill, precision=2, use comma}]
+        \addplot[fill=serieA, draw=none] coordinates {(5.73,Phân mảnh) (2.79,Ngày + loại) (1.14,Ngày)
+          (0.26,Tháng + bucket)};
+      \end{axis}
+    \end{tikzpicture}\\
+    {\scriptsize Trino, truy vấn một kho mã (giây)}
+    \column{0.42\textwidth}
+    {\small
+    \begin{tabular}{lrr}
+      \toprule
+      Bố cục & Số tệp & Ghi (s)\\
+      \midrule
+      Ngày & 92 & 221\\
+      Ngày + loại & 1.381 & 231\\
+      Tháng + bucket & 48 & 211\\
+      Phân mảnh & 2.208 & 427\\
+      \bottomrule
+    \end{tabular}}
+    \begin{itemize}\small
+      \item Gộp tệp: 2.208 còn 92 tệp trong 139,5 s
+    \end{itemize}
+  \end{columns}
+  \takeaway{Phân vùng quá mịn sinh nhiều tệp nhỏ. Mặc định phân vùng theo ngày; bucket theo kho mã phù hợp khi
+  phục vụ theo kho mã.}
+\end{frame}
+
+% ---------------------------------------------------------------- scalability
+\begin{frame}{Thí nghiệm: quy mô dữ liệu và mở rộng ngang}
+  \begin{columns}[T]
+    \column{0.53\textwidth}
+    \textbf{Quy mô dữ liệu} (trung vị, giây)\\[1mm]
+    {\scriptsize
+    \begin{tabular}{rrrr}
+      \toprule
+      Sự kiện & Phân tích cú pháp & Tổng hợp tuần & Trino\\
+      \midrule
+      10,2 triệu & 488 & 26,4 & 0,86\\
+      49,7 triệu & 2.184 & 59,3 & 3,11\\
+      85,3 triệu & 3.943 & 88,9 & 5,38\\
+      \bottomrule
+    \end{tabular}}
+    \begin{itemize}\small
+      \item Phân tích cú pháp tăng gần tuyến tính: 8,1 lần thời gian cho 8,4 lần dữ liệu
+      \item Toàn kỳ: shuffle 38 GB, tràn đĩa 5,5 GB
+      \item Thêm tháng 06 (112,3 triệu), đo cùng phiên với 85,3 triệu: tổng hợp tuần 81 $\to$ 87 s (khoảng đo chồng lấn), Trino 4,9 $\to$ 5,6 s
+    \end{itemize}
+    \column{0.45\textwidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[width=.97\linewidth, height=48mm, xtick={1,2,3}, xmin=0.9, xmax=3.35, ymin=1, ymax=3.1,
+        xlabel={Số executor}, ylabel={Tăng tốc (lần)}, label style={font=\scriptsize},
+        tick label style={font=\scriptsize}, axis lines*=left, ymajorgrids, grid style={grid},
+        legend style={at={(0.45,1.03)}, anchor=south, font=\tiny, draw=none}, legend columns=3]
+        \addplot[thick, dashed, black!40] coordinates {(1,1) (2,2) (3,3)};
+        \addplot[very thick, serieA, mark=*] coordinates {(1,1) (2,1.39) (3,1.60)};
+        \addplot[very thick, serieB, mark=square*] coordinates {(1,1) (2,1.58) (3,1.70)};
+        \legend{Lý tưởng, Phân tích cú pháp, Tổng hợp tuần}
+        \node[font=\tiny, anchor=north west] at (axis cs:3,1.60) {1,60};
+        \node[font=\tiny, anchor=south west] at (axis cs:3,1.70) {1,70};
+      \end{axis}
+    \end{tikzpicture}
+  \end{columns}
+  \takeaway{Tăng tốc dưới tuyến tính: các executor chia sẻ CPU, bộ nhớ, đĩa của một máy vật lý; tệp gzip không
+  chia nhỏ được.}
+\end{frame}
+
+% ---------------------------------------------------------------- fault tolerance
+\begin{frame}{Thí nghiệm: chịu lỗi}
+  \centering{\footnotesize
+  \begin{tabularx}{\linewidth}{p{36mm}Xr}
+    \toprule
+    \textbf{Lỗi được tiêm khi đang chạy} & \textbf{Phục hồi} & \textbf{Kết quả}\\
+    \midrule
+    Xoá pod executor & Tính lại task shuffle đã mất; executor thay thế sau 17,9 s & Đúng\\
+    Dừng node tính toán & Phát hiện sau thời hạn heartbeat; hai executor còn lại làm tiếp & Đúng\\
+    Xoá driver khi đang ghi & Ứng dụng lỗi; bảng không có dữ liệu ghi dở; chạy lại & Đúng\\
+    Xoá worker Trino & Truy vấn lỗi sau khoảng 70 s; gửi lại mất 14,5 s & Đúng\\
+    Treo pod tải dữ liệu & Job mới nhận lại việc khi hết thời hạn thuê & 1 phiên bản\\
+    \bottomrule
+  \end{tabularx}}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item ``Đúng'': số dòng và dấu vân tay kết quả trùng lượt không lỗi.
+    \item Tổng hợp tuần: không lỗi 142,6 s, xoá executor 150,3 s, dừng node 261,7 s.
+  \end{itemize}
+  \takeaway{Mỗi kịch bản có một lượt đo; dao động giữa các lượt không lỗi (89,5--142,6 s) còn lớn nên chưa
+  định lượng được chi phí phục hồi.}
+\end{frame}
+
+% ---------------------------------------------------------------- execution plan
+\begin{frame}[fragile]{Kế hoạch thực thi: tổng hợp tuần theo kho mã}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+\begin{semiverbatim}\scriptsize
+BatchScan silver.events   lọc theo ngày
+\alert{Exchange}  khử trùng người   33,6 triệu dòng
+\alert{Exchange}  tổng theo tuần    24,5 triệu dòng
+\alert{Exchange}  chia theo kho mã  19,9 triệu dòng
+Sort, Window, HashAggregate
+\end{semiverbatim}
+    \small Ba phép trao đổi lớn chi phối chi phí: đếm duy nhất chính xác cần các dòng cùng khoá ở một nơi,
+    hàm cửa sổ cần mọi tuần của một kho mã.
+    \column{0.45\textwidth}
+    {\scriptsize
+    \begin{tabular}{lrr}
+      \toprule
+      Biến thể & Giây & Shuffle đọc (GB)\\
+      \midrule
+      Bật AQE & 98,7 & 3,42\\
+      Tắt AQE & 99,5 & 3,47\\
+      Rải khoá 8 phần & 137,2 & 4,72\\
+      Đếm xấp xỉ & 140,4 & 2,32\\
+      \bottomrule
+    \end{tabular}}
+    \begin{itemize}\small
+      \item AQE gộp phân vùng: 477 còn 151 task
+      \item Phân vùng vốn cân bằng, không có lệch để khắc phục
+    \end{itemize}
+  \end{columns}
+  \takeaway{Không biến thể nào nhanh hơn, đếm xấp xỉ còn đổi một phần kết quả: giữ cách đếm chính xác.}
+\end{frame}
+
+% ---------------------------------------------------------------- demo
+\begin{frame}{Demo}
+  \centering
+  \vspace{3mm}
+  \begin{tikzpicture}[
+    dstep/.style={fill=soft, minimum width=26mm, minimum height=24mm, align=center, font=\small, text width=23mm},
+    arr/.style={-{Stealth[length=2mm]}, very thick, hustred}]
+    \node[dstep] (a) {{\color{hustred}\Large\bfseries 1}\\[1mm]Hạ tầng trên Kubernetes};
+    \node[dstep, right=4mm of a] (b) {{\color{hustred}\Large\bfseries 2}\\[1mm]Thu nhận và lớp gốc};
+    \node[dstep, right=4mm of b] (c) {{\color{hustred}\Large\bfseries 3}\\[1mm]Bảng Iceberg};
+    \node[dstep, right=4mm of c] (d) {{\color{hustred}\Large\bfseries 4}\\[1mm]Truy vấn và kế hoạch};
+    \node[dstep, right=4mm of d] (e) {{\color{hustred}\Large\bfseries 5}\\[1mm]Hai dashboard};
+    \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d); \draw[arr] (d) -- (e);
+  \end{tikzpicture}
+  \vspace{6mm}
+
+  {\small Chạy trên hệ thống đã có dữ liệu toàn kỳ, khoảng 7 phút.}
+\end{frame}
+
+% ---------------------------------------------------------------- conclusion
+\begin{frame}{Kết luận}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \textbf{Đạt được}
+    \begin{itemize}\small
+      \item Đủ chuỗi từ tải dữ liệu đến dashboard trên Kubernetes
+      \item 85.280.352 sự kiện, 15 bảng gold, chỉ số CDI
+      \item Định dạng cột giảm lượng đọc hơn ba bậc độ lớn (truy vấn đếm)
+      \item Tăng tốc 1,60--1,70 lần với 3 executor
+      \item Năm kịch bản lỗi đều phục hồi đúng
+    \end{itemize}
+    \column{0.47\textwidth}
+    \textbf{Hạn chế}
+    \begin{itemize}\small
+      \item Chỉ 25\,\% số giờ, ba tháng
+      \item Nhận diện bot theo hậu tố \code{[bot]}
+      \item Một máy vật lý, lưu trữ không dự phòng
+    \end{itemize}
+    \textbf{Hướng phát triển}
+    \begin{itemize}\small
+      \item Cluster nhiều máy, thử lỗi lưu trữ và mạng
+      \item Nạp tăng dần theo giờ
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering\vfill
+  {\color{hustred}\Huge\bfseries Cảm ơn thầy cô và các bạn}\\[4mm]
+  {\color{hustyellow}\rule{0.5\paperwidth}{1mm}}\\[4mm]
+  {\large Hỏi đáp}
+  \vfill
+\end{frame}
+
+% ---------------------------------------------------------------- backup
+\appendix
+
+\begin{frame}{Dự phòng: lựa chọn thành phần}
+  \centering{\small
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{28mm}>{\raggedright\arraybackslash}p{40mm}X}
+    \toprule
+    \textbf{Vai trò} & \textbf{Lựa chọn} & \textbf{Lý do}\\
+    \midrule
+    Kubernetes & k3s qua k3d & Tốn ít bộ nhớ, dừng được node để tiêm lỗi\\
+    Kho đối tượng & SeaweedFS & Apache 2.0, S3 và Object Lock, chia tầng theo đĩa\\
+    Thu nhận & Python, Job & Danh sách cố định, không cần bộ lập lịch riêng\\
+    Định dạng bảng & Apache Iceberg & Spark và Trino đều hỗ trợ, commit nguyên tử\\
+    Catalog & JDBC trên PostgreSQL & Không thêm dịch vụ JVM\\
+    Xử lý & Apache Spark & Tổng hợp theo lô, AQE, phân tích kế hoạch\\
+    Truy vấn, hiển thị & Trino, Superset & Đọc thẳng bảng Iceberg, không sao chép\\
+    \bottomrule
+  \end{tabularx}}
+\end{frame}
+
+\begin{frame}{Dự phòng: xếp hạng 100 kho mã trên Trino}
+  Người đóng góp không phải bot, tháng 8/2025.\\[2mm]
+  {\small
+  \begin{tabularx}{\linewidth}{p{38mm}p{52mm}>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Vị trí trong plan} & \textbf{Quan sát} & \textbf{Ý nghĩa}\\
+    \midrule
+    Quét bảng & 31 split, 24,54 triệu dòng, 365 MB & Bỏ qua phân vùng ngoài tháng 8\\
+    Lọc & Loại 34,5\,\% số dòng & Bỏ bot và sự kiện không tính đóng góp\\
+    Trao đổi theo khoá & 12,05 triệu dòng, 774 MB & Đếm người đóng góp phân biệt\\
+    Gộp và cắt & 6,18 triệu dòng, còn 100 & Xếp hạng theo kho mã\\
+    \bottomrule
+  \end{tabularx}}
+  \takeaway{Trên bảng silver khoảng 20 s; trên bảng gold khoảng 4 s với cùng số người đóng góp.}
+\end{frame}
+
+\end{document}

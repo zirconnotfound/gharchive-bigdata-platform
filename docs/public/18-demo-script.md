@@ -2,11 +2,11 @@
 
 Phần trình diễn trực tiếp dài khoảng 7 phút, đặt trong bài thuyết trình 15–20 phút. Kịch bản chạy trên hệ thống đã có dữ liệu toàn kỳ (2025-07-01 đến 2025-09-30). Không chạy lại toàn bộ luồng xử lý trong buổi trình bày: một lượt `make demo` với 14 ngày dữ liệu mất khoảng 35 phút.
 
-Mọi lệnh chạy trong WSL Debian, tại thư mục gốc của repository.
+Mọi lệnh chạy trong terminal, tại thư mục gốc của repository.
 
 ## 1. Chuẩn bị (khoảng 5 phút, làm trước buổi trình bày)
 
-Điều kiện máy: cắm sạc, tắt chế độ ngủ, đóng các ứng dụng tốn RAM (WSL dùng tới 12 GB).
+Điều kiện máy: cắm sạc, tắt chế độ ngủ, đóng các ứng dụng tốn RAM (cluster dùng tới 12 GB).
 
 ```bash
 bash scripts/cluster-up.sh       # 4 node Ready, khoảng 25 s
@@ -146,4 +146,4 @@ make serving-down
 make stop          # dừng cluster, giữ toàn bộ dữ liệu
 ```
 
-Luôn dừng cluster bằng `make stop` trước khi tắt máy hoặc tắt WSL.
+Luôn dừng cluster bằng `make stop` trước khi tắt máy.

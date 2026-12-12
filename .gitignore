@@ -20,6 +20,7 @@ __pycache__/
 /scripts/trino_bench.py
 /scripts/spark-dev-run.sh
 /scripts/build-report.sh
+/scripts/build-slides.sh
 /scripts/tests/
 /images/tex/
 /spark/jobs/exp_*.py

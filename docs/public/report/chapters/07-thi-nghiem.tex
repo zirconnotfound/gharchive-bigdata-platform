@@ -149,6 +149,25 @@ Mỗi executor có 1.200\,MiB heap và 1.100\,MiB bộ nhớ ngoài heap ở m�
   \item Truy vấn Trino tăng khoảng 6,2 lần khi lượng đọc tăng từ 46,70 lên 378,58\,MB.
 \end{itemize}
 
+Mốc trên 100 triệu sự kiện thêm tháng 06/2025, lấy mẫu cùng quy tắc (180 tệp, 14,10\,GB nén, 27.055.303 sự kiện). Dữ liệu này chỉ dùng cho thí nghiệm, được tinh chế vào namespace riêng và không có trong các bảng phân tích hay dashboard. Hai mốc trong Bảng~\ref{tab:moc112} được đo xen kẽ trong cùng phiên, nên chỉ so với nhau, không so với bảng trên.
+
+\begin{table}[H]
+\centering
+\caption{Mốc trên 100 triệu sự kiện: trung vị (nhỏ nhất--lớn nhất), giây}
+\label{tab:moc112}
+\small
+\begin{tabular}{rrr}
+\toprule
+\textbf{Sự kiện} & \textbf{Tổng hợp tuần} & \textbf{Truy vấn Trino}\\
+\midrule
+85.280.352 & 81,43 (69,21--94,14) & 4,90 (4,58--5,06)\\
+112.335.655 & 86,99 (79,64--104,02) & 5,64 (5,25--5,94)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dữ liệu tăng 1,32 lần; lượng shuffle đọc của tổng hợp tuần (3,42 lên 4,55\,GB) và lượng đọc của truy vấn Trino (378,58 lên 503,20\,MB) tăng 1,33 lần. Thời gian truy vấn Trino tăng 1,15 lần. Thời gian tổng hợp tuần tăng 1,07 lần nhưng hai khoảng đo chồng lấn, nên chưa xác định được mức tăng.
+
 Ở hai trong ba lượt phân tích cú pháp trên toàn bộ dữ liệu, Spark phải thay executor do vượt giới hạn bộ nhớ của container; cả hai lượt vẫn hoàn thành và cho kết quả trùng với lượt không bị ảnh hưởng. Chuỗi này lưu đệm dữ liệu trung gian ở bộ nhớ và đĩa (\code{MEMORY_AND_DISK}), còn chuỗi mở rộng ngang dưới đây chỉ dùng đĩa (\code{DISK_ONLY}).
 
 \section{Mở rộng ngang}
@@ -161,7 +180,7 @@ Số executor thay đổi từ 1 đến 3. Phân tích cú pháp chạy trên 48
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrrrr}
 \toprule
-\textbf{Công việc} & \textbf{Executor} & \textbf{Trung vị s (nhỏ nhất--lớn nhất)} & \textbf{Tăng tốc} & \textbf{Hiệu suất} & \textbf{CPU máy ảo}\\
+\textbf{Công việc} & \textbf{Executor} & \textbf{Trung vị s (nhỏ nhất--lớn nhất)} & \textbf{Tăng tốc} & \textbf{Hiệu suất} & \textbf{CPU cluster}\\
 \midrule
 Phân tích cú pháp & 1 & 573,60 (548,20--742,89) & 1,00 & 100\,\% & 23,6\,\%\\
 Phân tích cú pháp & 2 & 412,41 (380,33--416,98) & 1,39 & 69,5\,\% & 39,1\,\%\\

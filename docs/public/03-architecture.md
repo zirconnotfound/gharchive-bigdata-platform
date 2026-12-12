@@ -42,18 +42,16 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  subgraph HOST[Host: Windows 11, 16 logical CPUs, 16 GB RAM]
-    NTFS[(NTFS directory<br/>raw archive files)]
-    subgraph VM[WSL2 VM: Debian, 12 vCPU, 12 GB RAM, Docker Engine]
-      subgraph K3D[k3d cluster]
-        S0[server-0<br/>control plane<br/>role=stateful<br/>SeaweedFS, PostgreSQL]
-        A0[agent-0<br/>role=compute]
-        A1[agent-1<br/>role=compute]
-        A2[agent-2<br/>role=compute]
-      end
+  subgraph HOST[Host: 16 logical CPUs, 16 GB RAM]
+    DIR[(Host directory<br/>raw archive files)]
+    subgraph K3D[k3d cluster on Docker Engine: 12 CPUs, 12 GB RAM]
+      S0[server-0<br/>control plane<br/>role=stateful<br/>SeaweedFS, PostgreSQL]
+      A0[agent-0<br/>role=compute]
+      A1[agent-1<br/>role=compute]
+      A2[agent-2<br/>role=compute]
     end
   end
-  NTFS -. bind mount .- S0
+  DIR -. bind mount .- S0
 ```
 
 | Node | Label | Workloads |
@@ -69,17 +67,10 @@ Stateful services are pinned to the server node. Stopping any agent node therefo
 
 | Tier | Bucket | Content | Backing store | Rationale |
 |---|---|---|---|---|
-| Raw | `gh-raw` | 552 immutable archives, 44.6 GB | volume server `volume-raw` (disk tag `hdd`), data directory on host NTFS bind-mounted into the server node | Large, write-once, read sequentially by full-file scans. Deleting data frees host disk space immediately |
-| Lake | `gh-lake`, `spark-logs` | Iceberg tables and Spark event logs, about 10 GB | volume server `volume-lake` (disk tag `ssd`), persistent volume inside the VM disk | Smaller and read selectively with many random reads, so it gains most from the faster VM-local disk |
+| Raw | `gh-raw` | 552 immutable archives, 44.6 GB | volume server `volume-raw` (disk tag `hdd`), data directory on the host bind-mounted into the server node | Large, write-once, read sequentially by full-file scans |
+| Lake | `gh-lake`, `spark-logs` | Iceberg tables and Spark event logs, about 10 GB | volume server `volume-lake` (disk tag `ssd`), persistent volume of the cluster | Smaller and read selectively with many random reads, so it is kept on a cluster-local volume |
 
 Both tiers sit behind one S3 endpoint (the filer's S3 gateway). Placement is set per bucket path by a filer location rule that maps the bucket prefix to a disk tag.
-
-Measured single-stream throughput with an 81 MB object:
-
-| Tier | PUT | GET |
-|---|---|---|
-| Raw (host NTFS through the VM file-system bridge) | 61 MB/s | 200 MB/s |
-| Lake (VM-local disk) | 170 MB/s | 580 MB/s |
 
 **Raw immutability.** The `gh-raw` bucket is created with S3 Object Lock and a default GOVERNANCE retention of 180 days. Object versions cannot be deleted or replaced by ordinary credentials. A repeated write of the same key creates a new version and leaves the original intact.
 
@@ -88,7 +79,7 @@ Measured single-stream throughput with an 81 MB object:
 | Concern | Choice | Alternatives considered | Justification |
 |---|---|---|---|
 | Kubernetes distribution | k3s via k3d (1 server + 3 agents) | kind, minikube, single-node Docker Desktop Kubernetes | Lowest memory overhead. Real multi-node scheduling. Nodes can be stopped to inject failures. Images are loaded locally without a registry |
-| Container runtime host | Docker Engine inside the WSL2 Debian VM | Docker Desktop | Fully open-source. One virtual disk. Host paths are mounted natively |
+| Container runtime | Docker Engine | Docker Desktop | Fully open-source. Host paths are mounted natively |
 | Object storage | SeaweedFS (master, filer with S3 gateway, two volume servers) | MinIO, Garage, Ceph RGW | Open-source (Apache 2.0) with maintained container images. S3 API used by Hadoop S3A and Iceberg. Volume servers tagged by disk type let one namespace span two physical tiers. S3 Object Lock protects raw archives. MinIO no longer distributes community container images |
 | Ingestion | Python downloader as a parallel Kubernetes Job with a work queue in PostgreSQL | Apache Airflow, Apache NiFi | Batch download of a fixed file list needs no scheduler service (an Airflow deployment needs 2–3 GB RAM). A parallel Job with leased work items gives parallelism, retries and per-pod failure isolation |
 | Table format | Apache Iceberg | Delta Lake, Apache Hudi, plain Parquet | Native support in both Spark and Trino. Hidden partitioning and partition evolution. Atomic snapshot commits. Metadata tables expose file and partition statistics used in the experiments |
@@ -132,6 +123,5 @@ Memory is limited to 12 GB. The cluster runs in one of two modes, and switching 
 
 ## 7. Known limitations
 
-- All Kubernetes nodes share one physical host. Scale-out measurements reflect parallelism across executors and pods, not across physical machines. Speedup is bounded by 12 vCPUs, shared memory bandwidth and one host disk.
-- The raw tier is accessed through a host-to-VM file-system bridge with lower throughput than VM-local storage. Raw-scan throughput figures include this cost.
+- All Kubernetes nodes share one physical host. Scale-out measurements reflect parallelism across executors and pods, not across physical machines. Speedup is bounded by 12 CPUs, shared memory bandwidth and one host disk.
 - The object stores run as single instances without erasure coding. Storage-level redundancy is outside the scope of the fault-tolerance experiments, which target compute failures.

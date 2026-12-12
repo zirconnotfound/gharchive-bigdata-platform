@@ -43,7 +43,7 @@ Ratios were measured on one full day (2025-07-16, 24 hourly files, 3,765,434 eve
 
 ## 3. Compute and memory
 
-The host assigns 12 vCPU and 12 GB RAM to the WSL2 VM that runs the Kubernetes nodes. Components run in two modes so that peak memory stays within the limit.
+The Kubernetes nodes run on one host, with 12 CPUs and 12 GB RAM assigned to them. Components run in two modes so that peak memory stays within the limit.
 
 | Component | Memory request (GB) | Processing mode | Serving mode |
 |---|---|---|---|

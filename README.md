@@ -27,6 +27,7 @@ make help          # individual steps
 | `experiments/w11/` | run records of the fault-injection and execution-plan experiments |
 | `docs/public/` | project documents |
 | `docs/public/report/` | final report: PDF and LaTeX sources (Vietnamese) |
+| `docs/public/slides/` | presentation slides: PDF and LaTeX source (Vietnamese) |
 
 ## Documents
 

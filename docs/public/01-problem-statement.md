@@ -44,5 +44,5 @@ How can a scalable data platform characterise the evolution of the open-source e
 3. Curated data are stored as partitioned Parquet/Iceberg tables, with common fields in a shared event table and type-specific fields in per-type tables.
 4. All analytical sub-questions are answered by distributed jobs and SQL queries over tens of millions of events.
 5. A dashboard presents the results interactively.
-6. Experiments quantify: raw JSON vs columnar storage; data scale (10M → 50M → full dataset of 85.3M events; a 100M+ point is outside the disk and memory available on the single host); at least two partition layouts; scale-out across worker counts; recovery after a worker is terminated; and the dominant cost in at least one Spark execution plan.
+6. Experiments quantify: raw JSON vs columnar storage; data scale (10M → 50M → full dataset of 85.3M events → 112.3M events, the last point adding June 2025 for this experiment only); at least two partition layouts; scale-out across worker counts; recovery after a worker is terminated; and the dominant cost in at least one Spark execution plan.
 7. The full system runs on Kubernetes and can be reproduced from the repository.
