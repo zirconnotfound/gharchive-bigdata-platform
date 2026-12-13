@@ -109,14 +109,14 @@ Expected result: the job log lists the three buckets and the Object Lock configu
 ## 6. Ingest raw archives
 
 ```bash
-bash scripts/run-ingest.sh                        # full window, 2025-07-01 to 2025-09-30
+bash scripts/run-ingest.sh                        # full window, 2025-06-01 to 2025-09-30
 bash scripts/run-ingest.sh 2025-07-01 2025-07-14  # a shorter range
 ```
 
-The script applies the two Jobs of `infra/k8s/ingest/ingest-jobs.yaml`, waits for them and fails unless every hour of the range is `stored` or `missing` at the source. The hour sample rotates relative to the first planned day, so shorter ranges start on 2025-07-01.
+The script applies the two Jobs of `infra/k8s/ingest/ingest-jobs.yaml`, waits for them and fails unless every hour of the range is `stored` or `missing` at the source. The hour sample rotates relative to the first planned day. Without arguments the script therefore ingests two ranges, 2025-06-01 to 2025-06-30 and 2025-07-01 to 2025-09-30; a shorter range starts on the first day of one of them.
 
 **Jobs**
-- `ingest-plan` inserts the sampled hours of the range (552 for the full window, 6 hours per day) into the manifest table `ops.ingest_manifest`.
+- `ingest-plan` inserts the sampled hours of the range (732 for the full window, 6 hours per day) into the manifest table `ops.ingest_manifest`.
 - `ingest-work` runs 16 worker pods. Each worker repeats these steps until no work remains:
   1. Claim one manifest row (`FOR UPDATE SKIP LOCKED`, 15-minute lease).
   2. Skip the file if it is already stored with a SHA-256 checksum.
@@ -163,8 +163,8 @@ Each target submits one SparkApplication with `scripts/run-spark-app.sh`, waits 
 
 | Application | Expected result on the full dataset |
 |---|---|
-| `curate-silver` | 46 batches recorded in `lake.ops.dq_batches` |
-| `check-silver` | 85,280,352 events; every family table reconciled; `ok: true` |
+| `curate-silver` | 61 batches covering June–September in `lake.ops.dq_batches` (2-day batches) |
+| `check-silver` | 112,335,655 events; every family table reconciled; `ok: true` |
 | `build-gold` | 15 tables, one record per table in `lake.ops.gold_runs` |
 | `check-gold` | 28 checks passed, 0 failed |
 
@@ -186,7 +186,7 @@ kubectl -n serving exec deploy/trino-coordinator -- trino --execute "select node
 
 `trino/queries.sql` is the query catalog.
 
-Expected result: 3 active nodes; `select sum(events) from lake.gold.daily_activity` returns 85,280,352 on the full dataset; all catalog queries complete.
+Expected result: 3 active nodes; `select sum(events) from lake.gold.daily_activity` returns 112,335,655 on the full dataset; all catalog queries complete.
 
 ## 10. Dashboards
 
@@ -206,14 +206,14 @@ Dashboards: `http://localhost:8088`, user `admin`, password `SUPERSET_ADMIN_PASS
 
 ```bash
 make demo                           # 2025-07-01 to 2025-07-14: 84 archives, about 6.2 GB
-make demo DEMO_END=2025-09-30       # the full dataset
+make demo DEMO_END=2025-09-30       # July to September
 ```
 
 The steps are: create or start the cluster, scale serving to zero, deploy storage, deploy the Spark operator, ingest, build silver, check silver, build gold, check gold, start serving and verify the dashboards. Each step writes a log, and `experiments/demo/<timestamp>/steps.jsonl` records status and duration. The run stops at the first failed step.
 
 Every step is idempotent. On an existing deployment, stored archives are not downloaded again, the silver partitions of the range are rewritten, and the gold tables are rebuilt from all silver data.
 
-**Measured run.** 14-day range on a deployment that already held the full dataset and the base images:
+**Measured run.** 14-day range on a deployment that already held the July–September data (85,280,352 events) and the base images:
 
 | Step | Duration (s) | Result |
 |---|---|---|

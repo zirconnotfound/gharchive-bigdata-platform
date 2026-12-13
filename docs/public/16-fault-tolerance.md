@@ -10,7 +10,7 @@ The k3d cluster had one server node and three agent nodes on one physical host, 
 |---|---|---|---|
 | W-AGG: weekly repository activity, exact distinct contributors, growth score | curated tables, 1 July – 30 September 2025 | 3 executors × 2 vCPU | 19,915,156 rows, fingerprint `19176192364411936467641` |
 | W-PARSE: raw archives to curated tables | 48 archives, 7–14 July 2025 | 3 executors × 2 vCPU | 7,382,525 rows, fingerprint `747f5f2475c05b65` |
-| Q2 on Trino: top 100 repositories by distinct human contributors | curated tables, full period | 2 workers | 100 rows, fingerprint `8363a4ae3abcb0c0` |
+| Q2 on Trino: top 100 repositories by distinct human contributors | curated tables, 1 July – 30 September 2025 | 2 workers | 100 rows, fingerprint `8363a4ae3abcb0c0` |
 | Downloader | one hourly archive | one worker, 60 s work lease | one object version with matching SHA-256 |
 
 A result is correct when its row count and order-independent fingerprint equal the reference. Spark progress, failed tasks and stages were read from the driver REST API. Each scenario has one accepted run.

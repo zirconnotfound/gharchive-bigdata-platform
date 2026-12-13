@@ -9,7 +9,7 @@ spec:
   image: bdsp/spark:0.10
   imagePullPolicy: Never
   mainApplicationFile: local:///opt/bdsp/jobs/check_silver.py
-  arguments: ["--start", "2025-07-01", "--end", "2025-09-30"]
+  arguments: ["--start", "2025-06-01", "--end", "2025-09-30"]
   sparkVersion: "3.5.9"
   restartPolicy: {type: Never}
   timeToLiveSeconds: 86400

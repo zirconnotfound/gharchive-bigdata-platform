@@ -2,7 +2,8 @@
 #  ingest-plan  : registers the sampled hours in the manifest (idempotent, ON CONFLICT DO NOTHING)
 #  ingest-work  : work-queue Job; each pod claims manifest rows (FOR UPDATE SKIP LOCKED + lease) until empty.
 # Re-running either Job is safe: stored archives are detected by HEAD + sha256 metadata and skipped.
-# Plan parameters (decision D-003/D-004/D-012): 2025-07-01..2025-09-30, 6 hours/day.
+# Plan parameters (decision D-003/D-004/D-012): 2025-06-01..2025-09-30, 6 hours/day, as two plans
+# (2025-06 and 2025-07..09; scripts/run-ingest.sh runs both).
 apiVersion: v1
 kind: ConfigMap
 metadata: {name: ingest-config, namespace: ingest, labels: {stage: plan}}

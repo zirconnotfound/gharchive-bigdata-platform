@@ -1,4 +1,5 @@
 \chapter{Mô hình dữ liệu và biến đổi}
+\label{ch:mohinh}
 
 \section{Ba lớp dữ liệu}
 \begin{table}[H]
@@ -15,77 +16,165 @@ Gold & Iceberg/Parquet, zstd & Các bảng tổng hợp và chỉ số phục v�
 \end{tabularx}
 \end{table}
 
-Lớp silver và gold suy ra một cách tất định từ lớp gốc nên luôn dựng lại được. Khảo sát trên một ngày cho thấy giữ nguyên toàn bộ \code{payload} dạng chuỗi JSON trong Parquet chỉ nhỏ hơn gzip JSON 31\,\% và không có lợi ích chiếu cột, nên không dựng lớp trung gian này.
+Lớp silver và gold suy ra một cách tất định từ lớp gốc nên luôn dựng lại được. Không dựng lớp trung gian giữ nguyên \code{payload} dạng chuỗi trong Parquet: dạng này nhỏ hơn gzip không đáng kể và chậm khi đọc trường lồng nhau (Chương~\ref{ch:thinghiem}). Hai phép biến đổi giữa các lớp do hai công việc Spark thực hiện.
 
-\section{Trường chung và trường riêng}
+\section{Từ tệp gốc đến silver}
+\subsection{Quy tắc biến đổi}
 \begin{itemize}
   \item \textbf{Trường chung} vào bảng \code{silver.events}: định danh, loại, thời gian, người thực hiện, kho mã, tổ chức và \code{action}. Các phân tích xuyên loại chỉ cần đọc bảng hẹp này.
-  \item \textbf{Trường riêng} được chiếu thành cột có kiểu ở một bảng cho mỗi nhóm loại, kèm \code{event_id} và các khoá hay dùng.
+  \item \textbf{Trường riêng} được chiếu thành cột có kiểu ở một bảng cho mỗi nhóm loại, kèm \code{event_id}, loại, thời gian, kho mã và người thực hiện.
   \item \textbf{Đối tượng lồng nhau} được làm phẳng có chọn lọc; văn bản dài được thay bằng độ dài và tham chiếu trích ra (ví dụ \texttt{fixes \#123}).
   \item \textbf{Giá trị lặp} (nhãn, tham chiếu đóng issue) lưu dạng mảng.
   \item \textbf{Trường không có giá trị phân tích} (URL, ảnh đại diện, \code{node_id}, địa chỉ thư) được bỏ.
+  \item \textbf{Dòng không hợp lệ} (không phân tích được, thiếu định danh hoặc thời gian) bị loại; dòng trùng \code{event_id} chỉ giữ một.
+  \item \textbf{Bố cục bảng}: phân vùng theo ngày, sắp xếp trong tệp theo kho mã và thời gian, kích thước tệp mục tiêu 128\,MB.
 \end{itemize}
 
+\subsection{Quy trình xử lý}
+Công việc tinh chế xử lý lần lượt từng lô hai ngày, tức 12 tệp. Hình~\ref{fig:spark-silver} là đường đi của một lô.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.35cm, text width=2.7cm,
+    inner sep=2pt},
+  store/.style={box, fill=black!8},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  shf/.style={arr, line width=1.6pt},
+  lbl/.style={font=\scriptsize\bfseries, align=center, inner sep=1.5pt}]
+  \node[store] (a) at (1.5,0) {12 tệp\\\texttt{.json.gz}\\của một lô};
+  \node[box] (b) at (5.6,0) {Đọc theo lược đồ,\\làm phẳng\\(8--9 task)};
+  \node[box] (c) at (10.6,0) {Loại dòng hỏng,\\khử trùng theo\\\code{event_id}};
+  \node[box] (d) at (14.5,0) {Lưu đệm\\khung đã sạch};
+  \node[box] (e) at (14.5,-2.9) {Chọn dòng, cột\\của một bảng};
+  \node[box] (f) at (10.6,-2.9) {Phân phối theo\\ngày, sắp theo\\kho mã};
+  \node[box] (g) at (5.6,-2.9) {Ghi Parquet\\(zstd) lên S3};
+  \node[store] (h) at (1.5,-2.9) {Commit:\\bảng silver\\trỏ tệp mới};
+  \draw[arr] (a) -- (b);
+  \draw[shf] (b) -- node[lbl, above] {shuffle} (c);
+  \draw[arr] (c) -- (d);
+  \draw[arr] (d) -- (e);
+  \draw[shf] (e) -- node[lbl, above] {shuffle} (f);
+  \draw[arr] (f) -- (g);
+  \draw[arr] (g) -- (h);
+  \draw[densely dashed, rounded corners=3pt] (0,-4.05) rectangle (16,-1.75);
+  \node[font=\scriptsize, anchor=north] at (8,-4.1) {lặp cho từng bảng trong 10 bảng, dùng chung khung đã lưu đệm};
+\end{tikzpicture}
+\caption{Xử lý một lô từ tệp gốc đến bảng silver (mũi tên đậm là shuffle)}
+\label{fig:spark-silver}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Đọc và làm phẳng} (một stage): đọc theo lược đồ khai báo ở chế độ \code{PERMISSIVE}. Gzip không chia nhỏ được nên mỗi tệp do một task đọc trọn; Spark gộp tệp nhỏ đến 256\,MB một task, vì vậy 12 tệp chạy thành 8--9 task. Văn bản dài được bỏ ngay ở đây nên không đi qua shuffle.
+  \item \textbf{Đo và làm sạch}: đếm số dòng, dòng hỏng, dòng thiếu khoá và định danh duy nhất; loại dòng không hợp lệ; khử trùng theo \code{event_id} (shuffle).
+  \item \textbf{Ghi và commit}: khung đã sạch được lưu đệm (bộ nhớ, tràn xuống đĩa) để 10 lần ghi không phải đọc lại tệp gốc. Mỗi bảng được ghi Parquet rồi commit một lần, thay đúng các phân vùng ngày của lô.
+\end{enumerate}
+Một lô sinh khoảng 29 stage và để lại một bản ghi chất lượng.
+
+\subsection{Kết quả}
 \begin{table}[H]
 \centering
-\caption{Các bảng silver và dung lượng toàn kỳ}
-\small
-\begin{tabularx}{\textwidth}{L{4.4cm}Yr}
+\caption{Lược đồ và dung lượng toàn kỳ của các bảng silver}
+\label{tab:silver}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{3.6cm}L{3.3cm}Yr}
 \toprule
-\textbf{Bảng} & \textbf{Loại sự kiện} & \textbf{GB}\\
+\textbf{Bảng} & \textbf{Loại sự kiện} & \textbf{Cột chính} & \textbf{GB}\\
 \midrule
-\code{events} & Tất cả & 2,286\\
-\code{push_events} & PushEvent & 3,338\\
-\code{pull_request_events} & PullRequestEvent & 0,256\\
-\code{ref_events} & CreateEvent, DeleteEvent & 0,222\\
-\code{pr_review_events} & PullRequestReview, PullRequestReviewComment & 0,098\\
-\code{issue_comment_events} & IssueCommentEvent & 0,086\\
-\code{issues_events} & IssuesEvent & 0,058\\
-\code{fork_events} & ForkEvent & 0,025\\
-\code{release_events} & ReleaseEvent & 0,014\\
-\code{misc_events} & Member, Gollum, CommitComment, Public & 0,012\\
+\code{events} & Tất cả & thời gian, loại, người thực hiện, \code{is_bot}, kho mã, tổ chức, \code{action}, giờ của tệp nguồn & 2,961\\
+\code{push_events} & Push & \code{push_id}, nhánh, \code{size}, \code{distinct_size}, SHA đầu và trước & 4,294\\
+\code{pull_request_events} & PullRequest & số PR, \code{merged}, thời điểm tạo, đóng, hợp nhất, quan hệ tác giả, số dòng thay đổi, nhãn, tham chiếu đóng & 0,330\\
+\code{ref_events} & Create, Delete & tên và loại nhánh, thẻ; nhánh chính; độ dài mô tả & 0,288\\
+\code{pr_review_events} & Review, ReviewComment & số PR, trạng thái đánh giá, người đánh giá, đường dẫn tệp & 0,126\\
+\code{issue_comment_events} & IssueComment & số issue, cờ pull request, quan hệ tác giả, độ dài, tham chiếu đóng & 0,112\\
+\code{issues_events} & Issues & số issue, trạng thái, lý do đóng, thời điểm tạo và đóng, nhãn & 0,075\\
+\code{fork_events} & Fork & kho mã mới, ngôn ngữ, số sao & 0,033\\
+\code{release_events} & Release & tên thẻ, phát hành thử, thời điểm, số tệp đính kèm & 0,018\\
+\code{misc_events} & Member, Gollum, CommitComment, Public & thành viên, số trang wiki, mã bình luận & 0,016\\
 \midrule
-Tổng & & 6,4\\
+Tổng & & & 8,3\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Lớp silver nhỏ hơn 6,9 lần so với 44,56\,GB dữ liệu gốc đã nén. Các bảng được phân vùng theo ngày, sắp xếp trong tệp theo kho mã và thời gian, kích thước tệp mục tiêu 128\,MB.
+Lớp silver nhỏ hơn 7,1 lần so với 58,66\,GB dữ liệu gốc đã nén. Ba tháng 07--09 chạy trong 64 phút; tháng 06, bổ sung sau, trong khoảng 21 phút.
 
-\section{Quy trình biến đổi}
-Công việc Spark xử lý từng lô hai ngày (12 tệp):
-\begin{enumerate}
-  \item Đọc theo lược đồ tường minh ở chế độ \code{PERMISSIVE}; mỗi tệp gzip là một task vì gzip không chia nhỏ được.
-  \item Làm phẳng: ép kiểu thời gian, đưa định danh lồng nhau lên cột, trích tham chiếu đóng issue, ghi giờ của tệp nguồn.
-  \item Đo: số dòng, dòng hỏng, số định danh duy nhất, dòng thiếu khoá.
-  \item Làm sạch: bỏ dòng hỏng hoặc thiếu khoá, loại trùng theo \code{event_id}.
-  \item Ghi bảng sự kiện và 9 bảng theo loại từ cùng một khung dữ liệu đã lưu đệm.
-  \item Ghi một bản ghi chất lượng cho lô.
-\end{enumerate}
+\section{Từ silver đến gold}
+\subsection{Quy tắc biến đổi}
+\begin{itemize}
+  \item \textbf{Đầu vào} chỉ gồm các bảng silver, lấy các phân vùng ngày trong kỳ và các cột cần dùng. 15 bảng gold được dựng theo thứ tự phụ thuộc: bảng sau có thể đọc bảng gold dựng trước.
+  \item \textbf{Đơn vị thời gian}: ngày theo UTC, tuần bắt đầu từ thứ Hai, tháng theo lịch.
+  \item \textbf{Bot} là tài khoản có tên đăng nhập kết thúc bằng \code{[bot]}.
+  \item \textbf{Người đóng góp} là tài khoản không phải bot có ít nhất một sự kiện push, pull request, issue, bình luận, đánh giá, wiki hoặc phát hành. Gắn sao và fork không tính.
+  \item \textbf{Số đo theo loại}: pull request mở và đóng theo \code{action}; hợp nhất là đóng kèm cờ \code{merged}; commit là tổng \code{distinct_size} của các lần push; sao là \code{WatchEvent}; đánh giá gồm cả bình luận đánh giá.
+  \item \textbf{Cách ghi}: ba bảng theo ngày phân vùng theo tháng và ghi đè đúng tháng khi chạy tăng dần; mười hai bảng còn lại được thay nguyên tử.
+\end{itemize}
+Công thức của chỉ số bất thường và chỉ số phát triển cộng đồng được trình bày cùng kết quả phân tích ở Chương~\ref{ch:phantich}.
 
-Toàn kỳ chạy trong 64 phút với 3 executor, mỗi executor 2 vCPU, 1,4\,GB heap và 0,9\,GB bộ nhớ ngoài heap.
+\subsection{Quy trình xử lý}
+Hình~\ref{fig:spark-gold} là cách tính bảng \code{repo_daily_activity}, bảng mà nhiều bảng gold khác dựa vào.
 
-\section{Lớp gold}
-Mười lăm bảng gold chiếm khoảng 1,43\,GB, dựng mất 13--15 phút. Ba bảng theo ngày phân vùng theo tháng và ghi đè đúng tháng khi chạy tăng dần; các bảng còn lại được thay nguyên tử.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.35cm, text width=2.7cm,
+    inner sep=2pt},
+  store/.style={box, fill=black!8},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  shf/.style={arr, line width=1.6pt},
+  lbl/.style={font=\scriptsize\bfseries, align=center, inner sep=1.5pt}]
+  \node[store, text width=3.5cm, font=\scriptsize] (p) at (5.4,2.3) {\mbox{\code{push_events},}\\\mbox{\code{pull_request_events}}};
+  \node[box] (q) at (10,2.3) {Tổng commit,\\số PR hợp nhất\\theo ngày, kho mã};
+  \node[store] (a) at (1.5,0) {\code{silver.events}\\trong kỳ};
+  \node[box] (b) at (5.6,0) {Đếm theo\\ngày, kho mã,\\người};
+  \node[box] (c) at (10,0) {Cộng theo\\ngày, kho mã};
+  \node[box] (d) at (14.5,0) {Join};
+  \node[box] (h) at (14.5,-2.3) {Phân vùng lại\\theo ngày, kho mã;\\sắp xếp};
+  \node[store] (g) at (10,-2.3) {\textbf{Gold}\\\code{repo_daily_}\\\code{activity}};
+  \draw[shf] (p) -- node[lbl, above] {shuffle} (q);
+  \draw[arr] (q) -| (d);
+  \draw[shf] (a) -- node[lbl, above] {shuffle} (b);
+  \draw[shf] (b) -- node[lbl, above] {shuffle} (c);
+  \draw[arr] (c) -- (d);
+  \draw[shf] (d) -- node[lbl, right] {shuffle} (h);
+  \draw[arr] (h) -- (g);
+\end{tikzpicture}
+\caption{Tính bảng \code{repo_daily_activity} (mũi tên đậm là shuffle)}
+\label{fig:spark-gold}
+\end{figure}
+
+Sự kiện được đếm theo (ngày, kho mã, người thực hiện), cộng tiếp theo (ngày, kho mã) thành số sự kiện, số người và số người đóng góp, rồi join với tổng commit và số pull request đã hợp nhất. Ví dụ ngày 05/08/2025, 11 sự kiện của \code{apache/camel} trở thành một dòng: 6 sự kiện không do bot, 2 lần đẩy mã, 2 pull request được mở và 2 được hợp nhất.
+
+Các bảng gold dùng ba nhóm phép xử lý, đều cần shuffle theo khoá: \emph{gộp} (gộp một phần tại mỗi task rồi gộp kết quả cuối), \emph{cửa sổ} (đường nền 4 tuần, xếp hạng, hệ số Gini) và \emph{join} (bảng nhỏ như danh sách bot, độ phủ tuần được phát tới mọi executor).
+
+\subsection{Kết quả}
+Mười lăm bảng gold (Bảng~\ref{tab:gold}) chiếm khoảng 1,91\,GB, dựng mất khoảng 20 phút.
 
 \begin{table}[H]
 \centering
-\caption{Một số bảng gold chính}
-\small
-\begin{tabularx}{\textwidth}{L{5.4cm}Yr}
+\caption{Các bảng gold}
+\label{tab:gold}
+\footnotesize
+\begin{tabularx}{\textwidth}{L{4.8cm}Yrl}
 \toprule
-\textbf{Bảng} & \textbf{Mức chi tiết} & \textbf{Số dòng}\\
+\textbf{Bảng} & \textbf{Mức chi tiết} & \textbf{Số dòng} & \textbf{Phép chính}\\
 \midrule
-\code{daily_activity} & ngày, kèm sketch HyperLogLog & 92\\
-\code{repo_daily_activity} & ngày $\times$ kho mã & 28.529.334\\
-\code{contributor_weekly} & tuần $\times$ tài khoản & 14.706.252\\
-\code{repo_weekly_growth} & tuần $\times$ kho mã & 19.915.156\\
-\code{repo_trajectory} & kho mã có từ 100 sao & 2.437\\
-\code{growth_anomalies} & tuần $\times$ kho mã vượt ngưỡng & 2.813\\
-\code{concentration} & tuần hoặc kỳ $\times$ thực thể $\times$ nhóm & 60\\
-\code{issue_pr_links} & kho mã $\times$ issue $\times$ pull request & 147.097\\
-\code{pr_lifecycle} & kho mã $\times$ pull request & 5.037.434\\
-\code{repo_community_monthly} & tháng $\times$ kho mã & 69.813\\
+\code{daily_type_activity} & ngày $\times$ giờ $\times$ loại $\times$ bot & 19.385 & gộp\\
+\code{daily_activity} & ngày, kèm sketch HyperLogLog & 122 & gộp\\
+\code{repo_daily_activity} & ngày $\times$ kho mã & 37.841.541 & gộp, join\\
+\code{week_coverage} & tuần & 19 & gộp\\
+\code{contributor_weekly} & tuần $\times$ tài khoản & 19.526.588 & gộp\\
+\code{period_contributors} & ngày, tuần, tháng, kỳ & 146 & gộp, join\\
+\code{repo_weekly_growth} & tuần $\times$ kho mã & 26.335.194 & gộp, cửa sổ\\
+\code{repo_trajectory} & kho mã có từ 100 sao & 3.656 & gộp\\
+\code{growth_anomalies} & tuần $\times$ kho mã vượt ngưỡng & 4.897 & cửa sổ\\
+\code{repo_segment_mix} & quy mô $\times$ chủ sở hữu $\times$ tự động hoá & 20 & gộp\\
+\code{concentration} & tuần hoặc kỳ $\times$ thực thể $\times$ nhóm & 80 & gộp, cửa sổ\\
+\code{issue_pr_links} & kho mã $\times$ issue $\times$ pull request & 191.935 & gộp, join\\
+\code{pr_lifecycle} & kho mã $\times$ pull request & 6.618.067 & gộp, join\\
+\code{issue_pr_weekly} & tuần $\times$ loại tác giả & 57 & gộp\\
+\code{repo_community_monthly} & tháng $\times$ kho mã từ 5 người & 94.121 & gộp, join\\
 \bottomrule
 \end{tabularx}
 \end{table}

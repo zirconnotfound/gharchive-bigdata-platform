@@ -78,3 +78,5 @@ In query-benchmark mode Superset is stopped and Trino runs 2 workers (8.5 GB ins
 | Gold aggregations | minutes per job | 13–15 min for all 15 tables |
 
 The storage estimates held within 7 % or were conservative. Processing and download took longer than estimated.
+
+The estimate and the comparison above cover July–September 2025. With June 2025 added, the raw archives occupy 58.66 GB, the silver tables 8.3 GB and the gold tables 1.91 GB.

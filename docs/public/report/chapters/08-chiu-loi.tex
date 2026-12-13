@@ -1,41 +1,27 @@
 \chapter{Chịu lỗi và kế hoạch thực thi}
+\label{ch:chiuloi}
 
 \section{Phương pháp tiêm lỗi}
-Năm lỗi được tiêm khi công việc đang chạy. Kết quả được coi là đúng khi số dòng và dấu vân tay trùng với lượt tham chiếu không lỗi. Mỗi kịch bản có một lượt được chấp nhận (lỗi đã được tiêm và quan sát được), nên thời gian mang tính mô tả.
+Năm lỗi được tiêm khi công việc đang chạy. Kết quả được coi là đúng khi số dòng và dấu vân tay trùng với lượt tham chiếu không lỗi. Mỗi kịch bản có một lượt được chấp nhận (lỗi đã được tiêm và quan sát được), nên thời gian mang tính mô tả. Các phép đo của chương này chạy trên dữ liệu 07--09/2025 (85.280.352 sự kiện).
 
 \begin{table}[H]
 \centering
 \caption{Kịch bản tiêm lỗi và kết quả}
 \small
-\begin{tabularx}{\textwidth}{L{2.6cm}L{3.8cm}YL{2.1cm}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{2.4cm}L{3cm}YrL{1.7cm}}
 \toprule
-\textbf{Lỗi} & \textbf{Thời điểm tiêm} & \textbf{Phục hồi} & \textbf{Kết quả}\\
+\textbf{Lỗi} & \textbf{Thời điểm tiêm} & \textbf{Phục hồi} & \textbf{Thời gian (s)} & \textbf{Kết quả}\\
 \midrule
-Xoá pod executor & 60/92 task của stage shuffle-map & Tính lại task shuffle đã mất; executor thay thế sau 17,9 s & Đúng\\
-Dừng nút tính toán & 60/92 task của stage shuffle-map & Loại executor sau thời hạn heartbeat; hai executor còn lại hoàn thành & Đúng\\
-Xoá driver Spark & Đang ghi lô thứ hai vào Iceberg & Ứng dụng thất bại; lượt chạy mới hoàn thành trên các bảng hiện có & Đúng\\
-Xoá worker Trino & 52/139 split của truy vấn xếp hạng & Truy vấn lỗi; gửi lại khi đủ 2 worker & Đúng\\
-Treo pod tải dữ liệu & Đã ghi 9\,MiB của một tệp & Job mới nhận lại việc khi hết thời hạn thuê & Một phiên bản\\
+Xoá pod executor & 60/92 task của stage shuffle-map & Tính lại task shuffle đã mất; executor thay thế sau 17,9 s & 150,3 & Đúng\\
+Dừng nút tính toán & 60/92 task của stage shuffle-map & Loại executor sau thời hạn heartbeat; hai executor còn lại hoàn thành & 261,7 & Đúng\\
+Xoá driver Spark & Đang ghi lô thứ hai vào Iceberg & Ứng dụng thất bại; lượt chạy mới hoàn thành trên các bảng hiện có & 492,0 (chạy lại) & Đúng\\
+Xoá worker Trino & 52/139 split của truy vấn xếp hạng & Truy vấn lỗi; gửi lại khi đủ 2 worker & 69,8 lỗi; 14,5 gửi lại & Đúng\\
+Treo pod tải dữ liệu & Đã ghi 9\,MiB của một tệp & Job mới nhận lại việc khi hết thời hạn thuê & -- & Một phiên bản\\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\begin{table}[H]
-\centering
-\caption{Số liệu phục hồi}
-\small
-\begin{tabular}{lrrr}
-\toprule
-\textbf{Kịch bản} & \textbf{Thời gian khi có lỗi (s)} & \textbf{Lượt task lỗi} & \textbf{Stage lỗi}\\
-\midrule
-Tổng hợp tuần không lỗi (đối chiếu) & 142,6 & 0 & 0\\
-Xoá executor & 150,3 & 26 & 0\\
-Dừng nút & 261,7 & 23 & 0\\
-Xoá driver, lượt chạy lại & 492,0 & 0 & 0\\
-Xoá worker Trino: lỗi / gửi lại & 69,8 / 14,5 & -- & --\\
-\bottomrule
-\end{tabular}
-\end{table}
+Công việc tổng hợp tuần không lỗi dùng để đối chiếu mất 142,6 s, không có lượt task hay stage lỗi. Lượt xoá executor có 26 lượt task lỗi, lượt dừng nút có 23; không lượt nào có stage lỗi.
 
 \section{Diễn giải}
 \begin{itemize}
@@ -46,7 +32,7 @@ Xoá worker Trino: lỗi / gửi lại & 69,8 / 14,5 & -- & --\\
   \item \textbf{Mất pod tải dữ liệu:} không có đối tượng dở dang trong bucket; công việc được nhận lại sau 59 s. Đối tượng lưu được (73.766.731 byte, 143.172 sự kiện) có SHA-256 trùng manifest; chạy thêm một Job không tạo phiên bản mới.
 \end{itemize}
 
-Thử nghiệm chỉ gây lỗi cho tính toán trên một máy vật lý; không mô phỏng phân mảnh mạng, mất đĩa hay lỗi dịch vụ lưu trữ. Ba lượt tổng hợp tuần cùng phiên không tiêm lỗi mất từ 89,5 đến 142,6 s, rộng hơn chênh lệch 7,7 s giữa lượt xoá executor và lượt đối chiếu, nên chưa định lượng được chi phí phục hồi.
+Ba lượt tổng hợp tuần cùng phiên không tiêm lỗi mất từ 89,5 đến 142,6 s, rộng hơn chênh lệch 7,7 s giữa lượt xoá executor và lượt đối chiếu, nên chưa định lượng được chi phí phục hồi.
 
 \section{Kế hoạch thực thi}
 Hai công việc tốn kém được phân tích: tổng hợp tuần theo kho mã và nối issue với pull request. Spark dùng 3 executor và 128 phân vùng shuffle; mỗi biến thể chạy một lần.
@@ -89,7 +75,7 @@ Ba phép trao đổi dữ liệu lớn tồn tại vì đếm duy nhất chính 
   \item Các phân vùng shuffle cân bằng về số byte (lớn nhất so với trung vị khoảng 1,00). Chênh lệch thời gian task lớn nhất nằm ở stage đọc đầu vào: tối đa 10,5 s so với trung vị 1,9 s.
   \item Dù 1\,\% kho mã đứng đầu chiếm 45,6\,\% sự kiện, với 128 phân vùng sự tập trung này không tạo phân vùng lệch.
   \item AQE gộp phân vùng (128 xuống 26, 16 và 16), giảm số task từ 477 còn 151 nhưng thời gian gần như không đổi. Cơ chế tách phân vùng lệch không được kích hoạt.
-  \item Ở phép nối, cả hai cấu hình dùng ba phép sort-merge join ngoài trái; AQE chỉ gộp phân vùng. Hai lượt cho cùng 147.097 dòng, khớp bảng đã lưu.
+  \item Ở phép nối, cả hai cấu hình dùng ba phép sort-merge join ngoài trái; AQE chỉ gộp phân vùng. Hai lượt cho cùng 147.097 dòng, khớp bảng lưu tại thời điểm đo.
 \end{itemize}
 
 \subsection{Rải khoá và đếm xấp xỉ}

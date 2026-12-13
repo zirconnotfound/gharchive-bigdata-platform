@@ -214,7 +214,7 @@ Retained text is reduced to lengths (`title_len`, `body_len`, `description_len`)
 
 ## 7. Schema changes over time
 
-Samples outside the 2025-07-01 to 2025-09-30 period show the schema is not stable.
+Samples outside the 2025-06-01 to 2025-09-30 period show the schema is not stable.
 
 | Date of sample | Observed change |
 |---|---|

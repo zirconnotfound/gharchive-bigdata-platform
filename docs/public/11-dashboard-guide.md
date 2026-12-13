@@ -94,8 +94,8 @@ Datasets, charts, filters and layout are declared in `superset/provision.py` and
 
 | Page | Charts loaded without error | Time until all chart data arrived |
 |---|---|---|
-| Ecosystem overview | 13 of 13 | 3.7 s |
-| Ecosystem overview, one-week filter | 13 of 13 (three daily charts return 7 rows) | 3.4 s |
-| Repositories and community | 11 of 11 | 4.3 s |
+| Ecosystem overview | 13 of 13 | 5.5 s |
+| Ecosystem overview, one-week filter | 13 of 13 (three daily charts return 7 rows) | 4.1 s |
+| Repositories and community | 11 of 11 | 7.6 s |
 
 Times are single measurements on the full dataset with one Trino worker.

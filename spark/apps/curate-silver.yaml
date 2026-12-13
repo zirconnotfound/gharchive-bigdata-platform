@@ -10,7 +10,7 @@ spec:
   imagePullPolicy: Never
   mainApplicationFile: local:///opt/bdsp/jobs/curate_silver.py
   # Override with: kubectl patch / sed on the two dates (see runbook).
-  arguments: ["--start", "2025-07-01", "--end", "2025-09-30", "--batch-days", "2"]
+  arguments: ["--start", "2025-06-01", "--end", "2025-09-30", "--batch-days", "2"]
   sparkVersion: "3.5.9"
   restartPolicy: {type: Never}
   timeToLiveSeconds: 86400

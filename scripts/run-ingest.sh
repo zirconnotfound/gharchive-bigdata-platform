@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Register the sampled hours of a date range in the manifest and download the missing archives.
-# Usage: run-ingest.sh [START] [END]    (default: the dataset window 2025-07-01 2025-09-30)
+# Usage: run-ingest.sh [START END]
+# Without arguments the dataset window 2025-06-01..2025-09-30 is ingested as two plans, 2025-06 and 2025-07..09.
+# The sampled hours rotate from the first day of a plan, so a single plan over the window would select other files.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 export PATH="$HOME/.local/bin:$PATH"
 cd "$ROOT"
-START="${1:-2025-07-01}"; END="${2:-2025-09-30}"
-# The hour sample rotates relative to the plan start: start at the dataset start to select the same files.
+if [[ -z "${1:-}" ]]; then
+  bash scripts/run-ingest.sh 2025-06-01 2025-06-30
+  exec bash scripts/run-ingest.sh 2025-07-01 2025-09-30
+fi
+START="$1"; END="${2:?END date required}"
 YAML="$(mktemp --suffix=.yaml)"; trap 'rm -f "$YAML"' EXIT
 sed -e "s|PLAN_START: \".*\"|PLAN_START: \"$START\"|" -e "s|PLAN_END: \".*\"|PLAN_END: \"$END\"|" \
   infra/k8s/ingest/ingest-jobs.yaml > "$YAML"

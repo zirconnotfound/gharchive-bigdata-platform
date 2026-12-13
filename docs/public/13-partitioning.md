@@ -1,6 +1,6 @@
 # Iceberg Partition Layout Experiment (E3)
 
-On 85,280,352 events, partitioning by month and bucketing by repository reduced the latency of a single-repository history query from 1.14 s to 0.26 s. Day partitioning gave the lowest median latency for the full event-volume scan and the weekly Spark aggregation. The trade-off depends on the predicates and scan pattern of each workload.
+On the 85,280,352 events of July–September 2025, partitioning by month and bucketing by repository reduced the latency of a single-repository history query from 1.14 s to 0.26 s. Day partitioning gave the lowest median latency for the full event-volume scan and the weekly Spark aggregation. The trade-off depends on the predicates and scan pattern of each workload.
 
 ## Data and method
 

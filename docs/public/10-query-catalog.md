@@ -21,8 +21,8 @@
 | Q2 | Top 100 repositories by distinct human contributors in August |
 | Q3 | Full activity history of one repository (selective point filter) |
 | Q4 | Weekly PR merge rate and median time to merge, organisation-owned repositories (filter, join, window) |
-| S1 | Large scan: commits, pushers and repositories per week from 53.9 M push events |
-| S2 | Large scan: exact distinct actors and repositories per month (85 M rows), one aggregation per key |
+| S1 | Large scan: commits, pushers and repositories per week from 70.7 M push events |
+| S2 | Large scan: exact distinct actors and repositories per month (112 M rows), one aggregation per key |
 | S2-approx | Same as S2 with approximate distinct counts (HyperLogLog) |
 | A1 | Top 20 repositories by stars with weekly momentum (silver: rank first, then aggregate the 20) |
 | A1-gold | Same result as A1 from gold.repo_weekly_growth |
@@ -39,38 +39,38 @@ For each query one warm-up run is discarded, then 3 runs are measured. Latency i
 
 ## 4. Results
 
-These results use the Trino configuration in section 1. Each query returned the same fingerprint as in an earlier series on the same data. The latencies come from one session; the storage-format, partitioning and scalability experiments were separate sessions, so absolute values are comparable only within one series.
+These results use the Trino configuration in section 1. Each query returned the same fingerprint in its three runs; A1 and A1-gold, and Q1 and Q1-gold, return identical results. The latencies come from one session; the storage-format, partitioning and scalability experiments were separate sessions, so absolute values are comparable only within one series.
 
 | Query | Median (s) | Range (s) | Rows read | Data read (MB) | Peak memory (MB) | Result rows |
 |---|---:|---:|---:|---:|---:|---:|
-| Q1 | 0.93 | 0.93–1.13 | 85,280,352 | 5.0 | 6 | 1,381 |
-| Q2 | 9.63 | 8.25–10.63 | 24,540,000 | 382.7 | 1,329 | 100 |
-| Q3 | 1.91 | 1.80–3.17 | 18,680,000 | 401.2 | 41 | 848 |
-| Q4 | 3.30 | 2.69–3.52 | 14,286,399 | 373.3 | 265 | 14 |
-| S1 | 2.23 | 2.02–2.29 | 53,898,419 | 345.9 | 106 | 14 |
-| S2 | 11.35 | 10.27–12.54 | 170,560,704 | 743.1 | 1,109 | 3 |
-| S2-approx | 3.21 | 2.90–3.29 | 85,280,352 | 571.4 | 158 | 3 |
-| A1 | 5.62 | 5.32–5.99 | 60,555,172 | 1,005.2 | 418 | 259 |
-| A1-gold | 3.81 | 3.57–4.12 | 39,830,352 | 428.4 | 523 | 259 |
-| Q1-gold | 0.13 | 0.13–0.13 | 14,629 | 0.1 | 1 | 1,381 |
-| Q2-gold | 0.14 | 0.11–0.14 | 40,000 | 1.6 | 0 | 100 |
-| D1 | 0.12 | 0.12–0.13 | 92 | 0.7 | 0 | 92 |
-| D2 | 0.24 | 0.22–0.26 | 5,628 | 0.2 | 0 | 50 |
+| Q1 | 1.52 | 1.13–1.58 | 112,335,655 | 6.6 | 12 | 1,831 |
+| Q2 | 7.77 | 7.67–9.41 | 24,540,000 | 382.7 | 1,311 | 100 |
+| Q3 | 2.03 | 2.02–2.34 | 24,560,000 | 533.7 | 51 | 1,114 |
+| Q4 | 3.53 | 3.37–3.79 | 18,890,662 | 496.8 | 226 | 19 |
+| S1 | 2.62 | 2.50–2.89 | 70,720,972 | 459.0 | 115 | 19 |
+| S2 | 15.42 | 15.27–17.19 | 224,671,310 | 984.1 | 1,486 | 4 |
+| S2-approx | 3.43 | 3.34–3.53 | 112,335,655 | 757.7 | 163 | 4 |
+| A1 | 5.52 | 4.98–5.57 | 75,157,486 | 1,303.5 | 328 | 351 |
+| A1-gold | 4.07 | 3.89–4.54 | 52,670,428 | 559.8 | 656 | 351 |
+| Q1-gold | 0.12 | 0.12–0.13 | 19,385 | 0.2 | 0 | 1,831 |
+| Q2-gold | 0.13 | 0.10–0.16 | 40,000 | 1.6 | 0 | 100 |
+| D1 | 0.09 | 0.09–0.09 | 122 | 0.9 | 1 | 122 |
+| D2 | 0.16 | 0.15–0.16 | 9,796 | 0.4 | 1 | 50 |
 
 ### 4.1 Silver tables compared with gold tables
 
 | Pair | Silver (s) | Gold (s) | Speedup | Silver MB read | Gold MB read | Result check |
 |---|---:|---:|---:|---:|---:|---|
-| Q1 / Q1-gold | 0.93 | 0.13 | 7.1× | 5.0 | 0.1 | identical result |
-| A1 / A1-gold | 5.62 | 3.81 | 1.5× | 1,005.2 | 428.4 | identical result |
-| Q2 / Q2-gold | 9.63 | 0.14 | 71.4× | 382.7 | 1.6 | same 100 repositories and contributor counts |
+| Q1 / Q1-gold | 1.52 | 0.12 | 12.7× | 6.6 | 0.2 | identical result |
+| A1 / A1-gold | 5.52 | 4.07 | 1.4× | 1,303.5 | 559.8 | identical result |
+| Q2 / Q2-gold | 7.77 | 0.13 | 59.8× | 382.7 | 1.6 | same 100 repositories and contributor counts |
 
 ### 4.2 Observations from scan statistics
 
-- Q1 reads 5.0 MB while covering the event table through column pruning.
-- Trino reads 382.7 MB for the August contributor ranking and 401.2 MB for the repository filter.
-- S2-approx completes in 3.21 s. The exact form S2 takes 11.35 s.
-- Q2 has the widest wall-time range in this measurement series.
+- Q1 reads 6.6 MB while covering the event table through column pruning.
+- Trino reads 382.7 MB for the August contributor ranking and 533.7 MB for the repository filter.
+- S2-approx completes in 3.43 s. The exact form S2 takes 15.42 s.
+- S2 and Q2 have the widest wall-time ranges in this measurement series.
 
 ## 5. Memory-bounded query design
 
@@ -78,8 +78,8 @@ With a per-node query memory of 1,200 MB, two forms exceed the limit and fail:
 
 | Form | Dominant memory consumer | Replacement used in the catalog |
 |---|---|---|
-| Two `count(DISTINCT …)` on `actor_id` and `repo_id` in one aggregation over 85 million rows | hash aggregation | one two-level aggregation per key, joined on the grouping column (S2) |
-| Aggregation of every (repository, week) pair before ranking (about 20 million groups) | hash aggregation | rank repositories from star events first, then aggregate only the 20 selected (A1); or read `gold.repo_weekly_growth` (A1-gold) |
+| Two `count(DISTINCT …)` on `actor_id` and `repo_id` in one aggregation over 112 million rows | hash aggregation | one two-level aggregation per key, joined on the grouping column (S2) |
+| Aggregation of every (repository, week) pair before ranking (about 26 million groups) | hash aggregation | rank repositories from star events first, then aggregate only the 20 selected (A1); or read `gold.repo_weekly_growth` (A1-gold) |
 
 The worker JVM heap is set to 55% of the container limit. At 80 %, memory used outside the heap by the storage client and compiled code exceeds the container limit and the operating system terminates the worker.
 
@@ -186,7 +186,7 @@ ORDER BY 1;
 ### A1
 
 ```sql
--- Aggregating every (repository, week) before ranking exceeds the per-node memory limit (about 20 M groups).
+-- Aggregating every (repository, week) before ranking exceeds the per-node memory limit (about 26 M groups).
 WITH ranked AS (
   SELECT repo_id, count(*) AS total
   FROM lake.silver.events

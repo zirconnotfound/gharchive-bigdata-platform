@@ -1,15 +1,105 @@
 \chapter{Thu nhận và chất lượng dữ liệu}
+\label{ch:thunhan}
 
-\section{Quy trình thu nhận}
-Công việc lập kế hoạch ghi 552 giờ được lấy mẫu vào bảng manifest trong PostgreSQL. Sau đó 16 pod tải song song, mỗi pod lặp lại các bước sau cho đến khi hết việc:
-\begin{enumerate}
-  \item Nhận một dòng manifest bằng \texttt{FOR UPDATE SKIP LOCKED} với thời hạn thuê 15 phút.
-  \item Bỏ qua nếu tệp đã được lưu kèm mã SHA-256.
-  \item Tải tệp, kiểm tra độ dài, giải nén toàn bộ để kiểm tra gzip và đếm sự kiện.
-  \item Tải lên kho đối tượng theo đường dẫn \code{year=/month=/day=} kèm mã kiểm tra, số sự kiện và địa chỉ nguồn.
-  \item Kiểm tra lại đối tượng và ghi kết quả.
-\end{enumerate}
-Mỗi dòng được thử tối đa 5 lần. Dòng của pod bị dừng được nhận lại khi hết thời hạn thuê. Lần tải đầy đủ mất khoảng 146 phút, bị giới hạn bởi băng thông nguồn.
+\section{Bộ tải dữ liệu}
+Bộ tải là một chương trình Python đóng gói thành một image (thư viện \texttt{boto3} để làm việc với S3, \texttt{psycopg} để làm việc với PostgreSQL). Việc thu nhận gồm hai Kubernetes Job chạy lần lượt:
+\begin{itemize}
+  \item \code{ingest-plan}: một pod, sinh danh sách giờ cần lấy và thêm vào manifest. Dòng đã có được giữ nguyên, nên chạy lại không sinh trùng.
+  \item \code{ingest-work}: 16 pod chạy song song trên các nút tính toán, mỗi pod lặp việc nhận một dòng và xử lý một tệp cho đến khi hết việc. Mỗi pod dùng một thư mục tạm tối đa 1\,GiB và giới hạn bộ nhớ 256\,MiB.
+\end{itemize}
+
+\subsection{Kế hoạch lấy mẫu}
+Với $n$ là số thứ tự của ngày tính từ ngày đầu kế hoạch (bắt đầu từ 0), các giờ UTC được lấy trong ngày đó là $(n \bmod 4) + 4k$ với $k = 0, 1, \dots, 5$. Mỗi ngày vì vậy trải đều các múi giờ, và cứ bốn ngày thì đủ 24 giờ: ngày đầu lấy giờ 0, 4, 8, \dots, 20; ngày thứ hai lấy giờ 1, 5, 9, \dots, 21; ngày thứ năm lặp lại ngày đầu. Vòng xoay tính từ ngày đầu kế hoạch, nên dữ liệu được thu nhận theo hai kế hoạch, 06/2025 và 07--09/2025; gộp thành một kế hoạch sẽ chọn ra tập tệp khác. Kế hoạch là tất định: chạy lại cho đúng cùng danh sách địa chỉ.
+
+\subsection{Hàng đợi công việc trên manifest}
+Bảng manifest vừa là sổ ghi kết quả vừa là hàng đợi. Khoá chính là giờ của tệp (\code{hour_utc}); các cột khác gồm địa chỉ nguồn, khoá đối tượng, trạng thái, số lần thử, pod đang giữ và thời hạn thuê, kích thước, mã SHA-256, số sự kiện, thời gian tải và lỗi gần nhất.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=1.1cm, text width=2.7cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1.5pt}]
+  \node[box] (pen) at (1.5,0) {\texttt{pending}\\chờ tải};
+  \node[box, fill=black!8] (dl) at (7.6,0) {\texttt{downloading}\\một pod đang giữ};
+  \node[box] (ok) at (14.3,0) {\texttt{stored}\\đã lưu};
+  \node[box] (miss) at (14.3,-2.1) {\texttt{missing}\\nguồn không có};
+  \node[box] (fail) at (7.6,-2.6) {\texttt{failed}\\chờ thử lại};
+  \draw[arr] (pen) -- node[lbl, above] {một pod nhận} (dl);
+  \draw[arr] (dl) -- node[lbl, above] {tải và kiểm tra đạt} (ok);
+  \draw[arr] (dl.south east) -- node[lbl, above right] {HTTP 404} (miss.west);
+  \draw[arr] ([xshift=-5mm]dl.south) -- node[lbl, left] {lỗi} ([xshift=-5mm]fail.north);
+  \draw[arr] ([xshift=5mm]fail.north) -- node[lbl, right] {thử lại} ([xshift=5mm]dl.south);
+  \draw[arr] ([xshift=-7mm]dl.north) .. controls +(-0.3,1) and +(0.3,1) .. node[lbl, above] {hết thời hạn thuê: pod khác nhận}
+    ([xshift=7mm]dl.north);
+\end{tikzpicture}
+\caption{Trạng thái của một dòng manifest}
+\end{figure}
+
+Một pod nhận việc bằng một câu \texttt{UPDATE} duy nhất, chọn dòng kế tiếp theo giờ bằng \texttt{SELECT ... FOR UPDATE SKIP LOCKED}. Dòng đang bị pod khác khoá được bỏ qua thay vì chờ, nên 16 pod không nhận trùng việc và không nghẽn nhau. Dòng được chọn chuyển sang \texttt{downloading}, tăng số lần thử và nhận thời hạn thuê 15 phút. Các dòng nhận được là dòng \texttt{pending}, \texttt{failed}, hoặc \texttt{downloading} đã quá hạn thuê, với số lần thử dưới 5.
+
+\subsection{Luồng hoạt động}
+Hình~\ref{fig:tuantu} mô tả trình tự của một đợt thu nhận, từ lúc script \code{run-ingest.sh} tạo hai Job đến lúc kiểm tra trạng thái các tệp của đợt.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=0.86cm,
+  who/.style={draw, rounded corners=1.5pt, fill=black!8, font=\footnotesize, align=center, minimum height=0.95cm,
+    minimum width=2.2cm, inner sep=1pt},
+  msg/.style={-{Stealth[length=1.8mm]}, semithick},
+  ret/.style={msg, densely dashed},
+  ml/.style={above, font=\scriptsize, inner sep=1pt, fill=white},
+  group/.style={draw=black!55, rounded corners=1.5pt},
+  tag/.style={font=\scriptsize\bfseries, anchor=north west, inner sep=2pt}]
+  \foreach \x/\t in {1.1/{\scriptsize\texttt{run-ingest.sh}}, 3.8/{Pod\\\texttt{ingest-plan}}, 6.5/{PostgreSQL},
+      9.5/{\texttt{ingest-work}\\16 pod}, 12.3/{GH Archive}, 14.8/{SeaweedFS\\S3}} {
+    \draw[black!35, densely dashed] (\x,-0.4) -- (\x,-10.3);
+    \node[who] at (\x,0) {\t};
+  }
+  \draw[msg] (1.1,-1.1) -- node[ml] {chạy Job, khoảng ngày} (3.8,-1.1);
+  \draw[msg] (3.8,-1.7) -- node[ml] {ghi dòng \texttt{pending}} (6.5,-1.7);
+  \draw[ret] (3.8,-2.3) -- node[ml] {lập kế hoạch xong} (1.1,-2.3);
+  \draw[msg] (1.1,-2.9) -- node[ml] {chạy Job tải, 16 pod song song} (9.5,-2.9);
+  \draw[group] (4.6,-3.15) rectangle (15.9,-9.05);
+  \node[tag] at (4.6,-3.15) {LẶP khi còn việc};
+  \draw[msg] (9.5,-4.05) -- node[ml] {nhận một dòng: \texttt{downloading}} (6.5,-4.05);
+  \draw[msg] (9.5,-4.6) -- node[ml] {đã có tệp chưa?} (14.8,-4.6);
+  \draw[group] (4.75,-4.85) rectangle (15.75,-8.9);
+  \node[tag] at (4.75,-4.85) {NẾU đã có};
+  \draw[msg] (9.5,-5.55) -- node[ml] {ghi \texttt{stored} theo metadata} (6.5,-5.55);
+  \draw[black!55, densely dashed] (4.75,-5.8) -- (15.75,-5.8);
+  \node[tag] at (4.75,-5.8) {NẾU chưa};
+  \draw[msg] (9.5,-6.55) -- node[ml] {tải tệp, tính SHA-256} (12.3,-6.55);
+  \draw[msg] (9.5,-6.85) -- (10.1,-6.85) -- (10.1,-7.3) -- (9.5,-7.3);
+  \node[font=\scriptsize, anchor=west, inner sep=1pt, fill=white] at (10.25,-7.08) {kiểm tra độ dài, gzip; đếm dòng};
+  \draw[msg] (9.5,-7.95) -- node[ml] {ghi vào \texttt{gh-raw}, đối chiếu kích thước} (14.8,-7.95);
+  \draw[msg] (9.5,-8.6) -- node[ml] {ghi \texttt{stored} và kết quả} (6.5,-8.6);
+  \draw[ret] (9.5,-9.55) -- node[ml] {Job tải hoàn tất} (1.1,-9.55);
+  \draw[msg] (1.1,-10.15) -- node[ml] {kiểm tra trạng thái các tệp của đợt} (6.5,-10.15);
+\end{tikzpicture}
+\caption{Sơ đồ tuần tự của một đợt thu nhận}
+\label{fig:tuantu}
+\end{figure}
+
+\subsection{Kiểm tra khi lưu tệp}
+Mỗi tệp được tải theo khối 1\,MiB và tính SHA-256 ngay trong khi tải. Trước khi ghi, bộ tải so số byte nhận được với \code{Content-Length} của nguồn và giải nén toàn bộ tệp để kiểm tra gzip, đếm số sự kiện. Đối tượng được ghi vào \code{gh-raw} theo đường dẫn \code{year=/month=/day=}, kèm mã SHA-256, số sự kiện và địa chỉ nguồn, rồi được đối chiếu lại kích thước. Tệp lưu nguyên từng byte như ở nguồn; dữ liệu giải nén chỉ dùng để kiểm tra.
+
+\subsection{Xử lý lỗi và chạy lại}
+\begin{table}[H]
+\centering
+\caption{Xử lý lỗi trong bộ tải}
+\begin{tabularx}{\textwidth}{L{5cm}Y}
+\toprule
+\textbf{Tình huống} & \textbf{Xử lý}\\
+\midrule
+Nguồn trả HTTP 404 & Đánh dấu \texttt{missing}, không thử lại\\
+Lỗi mạng, đọc thiếu byte, gzip hỏng, ghi không đối chiếu được & Đánh dấu \texttt{failed} kèm lỗi, chờ $\min(30, 2^{n})$ giây với $n$ là số lần đã thử, rồi nhận việc tiếp\\
+Pod bị dừng giữa chừng & Dòng còn ở \texttt{downloading}; được nhận lại khi hết thời hạn thuê\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Đợt tải kết thúc thành công khi mọi dòng trong khoảng ngày yêu cầu ở trạng thái \texttt{stored} hoặc \texttt{missing} và có ít nhất một tệp đã lưu; ngược lại, chạy lại sẽ xử lý phần còn lại. Nguồn cho tốc độ 0,5--0,9\,MB/s mỗi kết nối nên việc tải được chạy song song. Lần tải 552 tệp của 07--09/2025 mất khoảng 146 phút, bị giới hạn bởi băng thông nguồn.
 
 \section{Khối lượng}
 \begin{table}[H]
@@ -19,46 +109,22 @@ Mỗi dòng được thử tối đa 5 lần. Dòng của pod bị dừng đư�
 \toprule
 \textbf{Tháng} & \textbf{Số tệp} & \textbf{Dung lượng nén (GB)} & \textbf{Số bản ghi}\\
 \midrule
+06/2025 & 180 & 14,10 & 27.055.312\\
 07/2025 & 186 & 14,36 & 28.527.930\\
 08/2025 & 186 & 15,33 & 28.540.868\\
 09/2025 & 180 & 14,86 & 28.211.560\\
 \midrule
-Tổng & 552 & 44,56 & 85.280.358\\
+Tổng & 732 & 58,66 & 112.335.670\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Trung bình mỗi tệp có 154.493 bản ghi, nhiều nhất 174.933. Ba tệp nguồn hợp lệ nhưng ít bản ghi hơn nhiều so với một giờ bình thường: 21 giờ ngày 08/09 (526 bản ghi), 17 giờ ngày 08/09 (37.196) và 16 giờ ngày 11/09 (83.286). Chúng được giữ nguyên ở lớp gốc và được đánh dấu là giờ phủ thấp.
+Trung bình mỗi tệp có 153.464 bản ghi, nhiều nhất 174.933. Ba tệp nguồn hợp lệ nhưng ít bản ghi hơn nhiều so với một giờ bình thường: 21 giờ ngày 08/09 (526 bản ghi), 17 giờ ngày 08/09 (37.196) và 16 giờ ngày 11/09 (83.286). Chúng được giữ nguyên ở lớp gốc và được đánh dấu là giờ phủ thấp.
 
 \section{Cấu trúc bản ghi}
-Mọi sự kiện có chung phần vỏ gồm \code{id}, \code{type}, \code{actor}, \code{repo}, \code{org} (chỉ có ở kho mã thuộc tổ chức, 25,5\,\%), \code{public}, \code{created_at} và \code{payload}. Bảng~\ref{tab:loai} được đo trên đủ 24 giờ ngày 16/07/2025 (3.765.434 sự kiện).
+Mọi sự kiện có chung phần vỏ gồm \code{id}, \code{type}, \code{actor}, \code{repo}, \code{org} (chỉ có ở kho mã thuộc tổ chức, 25,5\,\%), \code{public}, \code{created_at} và \code{payload}. Phần \code{payload} khác nhau theo loại. Đo trên đủ 24 giờ ngày 16/07/2025 (3.765.434 sự kiện), số đường dẫn trường trong \code{payload} là: PushEvent 13; CreateEvent 5; DeleteEvent 3; WatchEvent 1; ReleaseEvent 56; ForkEvent 105; IssuesEvent 127; PullRequestEvent 146; PullRequestReviewEvent 147; PullRequestReviewCommentEvent 174; IssueCommentEvent 182. Độ lồng tối đa là 5 cấp, trường dùng chung nhiều nhất là \code{action}.
 
-\begin{table}[H]
-\centering
-\caption{Phân bố loại sự kiện trong một ngày mẫu}
-\label{tab:loai}
-\small
-\begin{tabular}{lrrr}
-\toprule
-\textbf{Loại sự kiện} & \textbf{Số sự kiện} & \textbf{Tỷ lệ} & \textbf{Số đường dẫn trường}\\
-\midrule
-PushEvent & 2.316.532 & 61,52\,\% & 13\\
-CreateEvent & 459.434 & 12,20\,\% & 5\\
-PullRequestEvent & 278.051 & 7,38\,\% & 146\\
-IssueCommentEvent & 164.031 & 4,36\,\% & 182\\
-WatchEvent (gắn sao) & 132.605 & 3,52\,\% & 1\\
-PullRequestReviewEvent & 98.294 & 2,61\,\% & 147\\
-DeleteEvent & 94.911 & 2,52\,\% & 3\\
-PullRequestReviewCommentEvent & 71.215 & 1,89\,\% & 174\\
-IssuesEvent & 63.361 & 1,68\,\% & 127\\
-ForkEvent & 33.471 & 0,89\,\% & 105\\
-ReleaseEvent & 23.823 & 0,63\,\% & 56\\
-Public, Member, CommitComment, Gollum & 29.706 & 0,79\,\% & 0--44\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Phần nội dung của các loại khác nhau đáng kể; trường xuất hiện ở nhiều loại nhất là \code{action}. Độ lồng tối đa là 5 cấp. Kích thước bản ghi phân bố hai đỉnh: 78\,\% dưới 2\,KB, còn các sự kiện nhúng cả đối tượng pull request hoặc issue tạo đỉnh thứ hai ở 15--25\,KB. Phần lớn số byte vì vậy đến từ một số ít loại sự kiện, là lý do cần chiếu trường theo loại khi chuyển sang định dạng cột.
+Kích thước bản ghi phân bố hai đỉnh: 78\,\% dưới 2\,KB, còn các sự kiện nhúng cả đối tượng pull request hoặc issue tạo đỉnh thứ hai ở 15--25\,KB. Phần lớn số byte đến từ một số ít loại sự kiện, nên cần chiếu trường theo loại khi chuyển sang định dạng cột.
 
 \section{Chất lượng dữ liệu toàn kỳ}
 \begin{table}[H]
@@ -66,26 +132,24 @@ Phần nội dung của các loại khác nhau đáng kể; trường xuất hi�
 \caption{Kết quả kiểm tra chất lượng trên toàn bộ dữ liệu}
 \begin{tabularx}{\textwidth}{Yr}
 \toprule
-\textbf{Kiểm tra} & \textbf{Kết quả}\\
+\textbf{Kiểm tra} & \textbf{Số dòng}\\
 \midrule
-Số dòng đọc từ tệp gốc & 85.280.358\\
+Số dòng đọc từ tệp gốc & 112.335.670\\
 Dòng hỏng, không phân tích được & 0\\
 Dòng thiếu trường khoá & 0\\
-Dòng trùng \code{event_id} bị loại & 6\\
-Số dòng trong bảng sự kiện sau tinh chế & 85.280.352\\
+Dòng trùng \code{event_id} bị loại & 15\\
+Số dòng trong bảng sự kiện sau tinh chế & 112.335.655\\
 Trùng \code{event_id} còn lại trong các bảng & 0\\
 Bảng theo loại khớp số dòng với bảng sự kiện & 9/9\\
 Sự kiện có giờ tạo khác giờ của tệp nguồn & 0\\
 Pull request đã hợp nhất thiếu thời điểm hợp nhất, hoặc ngược lại & 0/0\\
-Tỷ lệ giá trị rỗng ở cột bắt buộc & 0\,\%, trừ 0,003\,\% dòng pull request\\
-Tỷ lệ sự kiện từ tài khoản \code{[bot]} & 26,97\,\%\\
+Tỷ lệ giá trị rỗng ở cột bắt buộc & 0\,\%, trừ 0,002\,\% dòng pull request\\
+Tỷ lệ sự kiện từ tài khoản \code{[bot]} & 26,28\,\%\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 Một số giá trị rỗng là đúng theo thiết kế: pull request còn mở chưa có thời điểm đóng, issue còn mở chưa có lý do đóng, và kho mã vừa fork chưa có ngôn ngữ.
-
-Trường \code{payload.commits[].author.email} chứa địa chỉ thư cá nhân. Lớp tinh chế không đọc trường này, chỉ giữ số commit và mã SHA.
 
 \section{Thay đổi lược đồ theo thời gian}
 Mẫu ngoài kỳ dữ liệu cho thấy lược đồ nguồn không ổn định. Mẫu ngày 15/12/2025: PushEvent không còn \code{commits}, \code{size}, \code{distinct_size}; CreateEvent và DeleteEvent thêm \code{full_ref}; xuất hiện loại \code{DiscussionEvent}. Mẫu ngày 15/10/2026: còn khoảng 4.900 sự kiện mỗi giờ và không còn PushEvent, CreateEvent, DeleteEvent.

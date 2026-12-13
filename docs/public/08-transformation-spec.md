@@ -6,7 +6,7 @@ The silver job converts the raw hourly GH Archive files into typed Apache Iceber
 
 | Item | Value |
 |---|---|
-| Input | `s3a://gh-raw/year=YYYY/month=MM/day=DD/YYYY-MM-DD-H.json.gz` — 552 files, 44.56 GB, 2025-07-01 to 2025-09-30 (6 hours per day) |
+| Input | `s3a://gh-raw/year=YYYY/month=MM/day=DD/YYYY-MM-DD-H.json.gz` — 732 files, 58.66 GB, 2025-06-01 to 2025-09-30 (6 hours per day) |
 | Output | Namespace `lake.silver`: 1 envelope table and 9 event-family tables; data-quality log `lake.ops.dq_batches` |
 | Engine | Apache Spark 3.5.9 on Kubernetes (Spark Operator), Iceberg 1.10.2, JDBC catalog |
 | Unit of work | Batch of 2 consecutive days (12 files) |
@@ -66,35 +66,35 @@ WatchEvent and DiscussionEvent are present in `events` only.
 
 | Check | Result |
 |---|---|
-| Batches / files processed | 46 / 552 |
-| Rows read from raw | 85,280,358 |
+| Batches / files processed | 61 / 732 |
+| Rows read from raw | 112,335,670 |
 | Corrupt (unparseable) rows | 0 |
 | Rows with null key fields | 0 |
-| Duplicate `event_id` rows removed | 6 |
-| Rows in `silver.events` | 85,280,352 |
+| Duplicate `event_id` rows removed | 15 |
+| Rows in `silver.events` | 112,335,655 |
 | Duplicate `event_id` in any silver table | 0 |
 | Family-table row count equals `events` count of its types | 9 of 9 tables |
 | Events whose `created_at` hour differs from the source-file hour | 0 |
 | Merged PRs without `merged_at`, or `merged_at` without `merged` | 0 / 0 |
-| Null rate of required columns | 0, except `pull_request_events.author_id` and `pr_created_at` (0.003 %) |
+| Null rate of required columns | 0, except `pull_request_events.author_id` and `pr_created_at` (0.002 %) |
 
 | Event type | Rows |
 |---|---|
-| PushEvent | 53,898,419 |
-| CreateEvent | 10,156,320 |
-| PullRequestEvent | 6,186,399 |
-| IssueCommentEvent | 3,255,187 |
-| WatchEvent | 2,919,987 |
-| DeleteEvent | 2,095,225 |
-| IssuesEvent | 1,793,404 |
-| PullRequestReviewEvent | 1,781,045 |
-| PullRequestReviewCommentEvent | 1,365,063 |
-| ForkEvent | 695,664 |
-| ReleaseEvent | 477,370 |
-| PublicEvent | 282,468 |
-| MemberEvent | 226,163 |
-| GollumEvent | 75,139 |
-| CommitCommentEvent | 72,498 |
+| PushEvent | 70,720,972 |
+| CreateEvent | 13,529,033 |
+| PullRequestEvent | 8,170,662 |
+| IssueCommentEvent | 4,344,537 |
+| WatchEvent | 3,870,053 |
+| DeleteEvent | 2,790,215 |
+| PullRequestReviewEvent | 2,376,408 |
+| IssuesEvent | 2,329,760 |
+| PullRequestReviewCommentEvent | 1,770,931 |
+| ForkEvent | 925,539 |
+| ReleaseEvent | 632,085 |
+| PublicEvent | 381,407 |
+| MemberEvent | 299,716 |
+| GollumEvent | 101,191 |
+| CommitCommentEvent | 93,145 |
 | DiscussionEvent | 1 |
 
 **Structural nulls.** These columns are null by design and do not indicate missing data:
@@ -110,28 +110,28 @@ The rates of these nulls were the same on 2025-07-01 and 2025-09-15.
 
 | Indicator | Value |
 |---|---|
-| Share of events by `[bot]` accounts | 26.97 % |
-| Pull-request events whose body contains a closing reference | 151,963 (2.46 %) |
-| Cross-repository pull-request events | 23.04 % |
+| Share of events by `[bot]` accounts | 26.28 % |
+| Pull-request events whose body contains a closing reference | 197,268 (2.41 %) |
+| Cross-repository pull-request events | 22.29 % |
 
 ## 6. Storage and run time
 
 | Table | Parquet size (GB) |
 |---|---|
-| push_events | 3.338 |
-| events | 2.286 |
-| pull_request_events | 0.256 |
-| ref_events | 0.222 |
-| pr_review_events | 0.098 |
-| issue_comment_events | 0.086 |
-| issues_events | 0.058 |
-| fork_events | 0.025 |
-| release_events | 0.014 |
-| misc_events | 0.012 |
-| **Total silver** | **6.4** (6.9 times smaller than the 44.56 GB of compressed raw input) |
+| push_events | 4.294 |
+| events | 2.961 |
+| pull_request_events | 0.330 |
+| ref_events | 0.288 |
+| pr_review_events | 0.126 |
+| issue_comment_events | 0.112 |
+| issues_events | 0.075 |
+| fork_events | 0.033 |
+| release_events | 0.018 |
+| misc_events | 0.016 |
+| **Total silver** | **8.3** (7.1 times smaller than the 58.66 GB of compressed raw input) |
 
 | Run | Value |
 |---|---|
 | Resources | 3 executors × 2 cores, 1.4 GB heap + 0.9 GB overhead each; driver 1 core, 1 GB |
-| Wall-clock time, full period | 64 min (≈ 80 s per 2-day batch) |
-| Sum of stage times over 19 sampled batches | parse 1,305 s, deduplicate 343 s, write 364 s |
+| Wall-clock time | 64 min for July–September (46 batches, ≈ 80 s per 2-day batch); about 21 min for June (15 batches) |
+| Sum of stage times over 19 sampled batches of July–September | parse 1,305 s, deduplicate 343 s, write 364 s |

@@ -24,11 +24,13 @@ PostgreSQL & 17 & Apache Superset & 6.1.0\\
 Từ thư mục gốc của kho mã:
 {\small
 \begin{verbatim}
-make demo                      # 14 ngày đầu (84 tệp, 6,2 GB)
-make demo DEMO_END=2025-09-30  # toàn bộ dữ liệu
+make demo                      # 01--14/07/2025 (84 tệp, 6,2 GB)
+make demo DEMO_END=2025-09-30  # ba tháng 07--09/2025
 make help                      # các bước riêng lẻ
 \end{verbatim}
 }
+
+Để có đủ bốn tháng, chạy \code{bash scripts/run-ingest.sh} (không tham số) rồi \code{make silver check-silver gold check-gold}.
 
 Các bước gồm: tạo cluster, triển khai lưu trữ và Spark Operator, tải dữ liệu, dựng và kiểm tra silver, dựng và kiểm tra gold, khởi động phục vụ và kiểm tra dashboard. Mỗi bước chạy lại được an toàn. Lượt đo với 14 ngày trên cluster đã có sẵn dữ liệu và image mất khoảng 35 phút: tinh chế silver 726 s, dựng gold 897 s, 28/28 phép đối soát đạt.
 

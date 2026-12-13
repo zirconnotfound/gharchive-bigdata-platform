@@ -51,14 +51,14 @@ FROM ranked
 GROUP BY week
 ORDER BY week;
 
--- name: S1 | Large scan: commits, pushers and repositories per week from 53.9 M push events
+-- name: S1 | Large scan: commits, pushers and repositories per week from 70.7 M push events
 SELECT date_trunc('week', created_at) AS week, sum(distinct_size) AS commits, count(*) AS pushes,
        approx_distinct(actor_id) AS pushers, approx_distinct(repo_id) AS repositories
 FROM lake.silver.push_events
 GROUP BY 1
 ORDER BY 1;
 
--- name: S2 | Large scan: exact distinct actors and repositories per month (85 M rows), one aggregation per key
+-- name: S2 | Large scan: exact distinct actors and repositories per month (112 M rows), one aggregation per key
 -- Two count(DISTINCT) in one SELECT exceed the per-node memory limit; aggregating each key separately does not.
 WITH a AS (
   SELECT month, count(*) AS actors, sum(n) AS events
@@ -79,7 +79,7 @@ GROUP BY 1
 ORDER BY 1;
 
 -- name: A1 | Top 20 repositories by stars with weekly momentum (silver: rank first, then aggregate the 20)
--- Aggregating every (repository, week) before ranking exceeds the per-node memory limit (about 20 M groups).
+-- Aggregating every (repository, week) before ranking exceeds the per-node memory limit (about 26 M groups).
 WITH ranked AS (
   SELECT repo_id, count(*) AS total
   FROM lake.silver.events

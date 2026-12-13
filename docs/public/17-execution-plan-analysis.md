@@ -73,7 +73,7 @@ SortMergeJoin LeftOuter  (repo_id, pr_number)     <- source pull request
 | Bytes max / median in that stage | 1.001 | 1.017 |
 | Join strategy | sort-merge | sort-merge |
 
-AQE coalesced the shuffle reads and kept the join strategy. No join input was marked as split for skew. Both runs returned 147,097 rows, equal to the stored table, with identical fingerprints. The fingerprint records only whether the issue state is present, because events with the same latest timestamp can supply different state strings.
+AQE coalesced the shuffle reads and kept the join strategy. No join input was marked as split for skew. Both runs returned 147,097 rows, equal to the table stored at the time of the measurement, with identical fingerprints. The fingerprint records only whether the issue state is present, because events with the same latest timestamp can supply different state strings.
 
 ## 4. Key salting
 

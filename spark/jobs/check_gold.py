@@ -1,6 +1,6 @@
 """Reconciliation and sanity checks of the gold layer against silver (W6-7).
 
-Usage: check_gold.py [--namespace gold]
+Usage: check_gold.py [--namespace gold] [--sources silver]
 
 Emits one BDSP_RESULT record per check: {check, expected, actual, passed}, then a summary record.
 Assumes the gold tables were built over the whole silver period.
@@ -8,6 +8,7 @@ Assumes the gold tables were built over the whole silver period.
 from __future__ import annotations
 
 import argparse
+from functools import reduce
 
 from pyspark.sql import Window, functions as F
 
@@ -17,10 +18,15 @@ from bdsp.common import emit, spark_session
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--namespace", default="gold")
+    ap.add_argument("--sources", default="silver")
     a = ap.parse_args()
     s = spark_session("check-gold")
     g = lambda n: s.table(f"lake.{a.namespace}.{n}")  # noqa: E731
-    sv = lambda n: s.table(f"lake.silver.{n}")  # noqa: E731
+
+    def sv(n):
+        frames = [s.table(f"lake.{source}.{n}") for source in a.sources.split(",")]
+        return reduce(lambda x, y: x.unionByName(y), frames)
+
     results: list[bool] = []
 
     def check(name: str, expected, actual, passed: bool | None = None) -> None:

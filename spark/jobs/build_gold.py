@@ -1,6 +1,8 @@
 """Silver -> gold analytics tables (W6-7).
 
-Usage: build_gold.py [--tables all|t1,t2] [--start 2025-07-01 --end 2025-09-30] [--namespace gold]
+Usage: build_gold.py [--tables all|t1,t2] [--start 2025-06-01 --end 2025-09-30] [--namespace gold] [--sources silver]
+
+--sources lists the namespaces that hold silver tables; their rows are combined (they must cover distinct days).
 
 Incremental unit:
   * daily tables (daily_type_activity, daily_activity, repo_daily_activity) are partitioned by month; the
@@ -20,7 +22,7 @@ from pyspark.sql import DataFrame, SparkSession, Window, functions as F
 
 from bdsp.common import emit, spark_session
 
-PERIOD_START, PERIOD_END = "2025-07-01", "2025-09-30"
+PERIOD_START, PERIOD_END = "2025-06-01", "2025-09-30"
 # An actor is a "contributor" when it performed at least one of these (stars and forks express interest only).
 CONTRIBUTION = ["PushEvent", "PullRequestEvent", "IssuesEvent", "IssueCommentEvent", "PullRequestReviewEvent",
                 "PullRequestReviewCommentEvent", "CommitCommentEvent", "GollumEvent", "ReleaseEvent"]
@@ -47,8 +49,8 @@ def cnt(cond):
 
 
 class Builder:
-    def __init__(self, spark: SparkSession, ns: str, start: str, end: str):
-        self.s, self.ns = spark, f"lake.{ns}"
+    def __init__(self, spark: SparkSession, ns: str, start: str, end: str, sources: list[str]):
+        self.s, self.ns, self.sources = spark, f"lake.{ns}", sources
         s, e = date.fromisoformat(start), date.fromisoformat(end)
         self.m_start = s.replace(day=1)
         self.m_end = e.replace(day=calendar.monthrange(e.year, e.month)[1])
@@ -56,7 +58,9 @@ class Builder:
 
     # ------------------------------------------------------------------ helpers
     def silver(self, name: str, months_only: bool = False) -> DataFrame:
-        df = self.s.table(f"lake.silver.{name}")
+        df = self.s.table(f"lake.{self.sources[0]}.{name}")
+        for source in self.sources[1:]:
+            df = df.unionByName(self.s.table(f"lake.{source}.{name}"))
         lo, hi = (self.m_start, self.m_end) if months_only else (self.start, self.end)
         return df.where((F.col("created_at") >= F.lit(str(lo)).cast("timestamp")) &
                         (F.col("created_at") < F.date_add(F.lit(str(hi)).cast("date"), 1).cast("timestamp")))
@@ -235,12 +239,12 @@ class Builder:
         """Star trajectory over the full weeks, for repositories with enough stars to have a shape."""
         g = self.gold("repo_weekly_growth").where("is_full_week")
         lo, hi = g.agg(F.min("week_idx"), F.max("week_idx")).first()
-        mid = (lo + hi) // 2
+        half = (hi - lo + 1) // 2  # equal halves; with an odd number of weeks the middle one is in neither
         t = g.groupBy("repo_id").agg(
             F.max_by("repo_name", "week_idx").alias("repo_name"), F.sum("stars").alias("stars"),
             F.max("stars").alias("peak_week_stars"), F.max_by("week_idx", "stars").alias("peak_week_idx"),
-            F.sum(F.when(F.col("week_idx") <= mid, F.col("stars")).otherwise(0)).alias("first_half_stars"),
-            F.sum(F.when(F.col("week_idx") > mid, F.col("stars")).otherwise(0)).alias("second_half_stars"),
+            F.sum(F.when(F.col("week_idx") < lo + half, F.col("stars")).otherwise(0)).alias("first_half_stars"),
+            F.sum(F.when(F.col("week_idx") > hi - half, F.col("stars")).otherwise(0)).alias("second_half_stars"),
             cnt(F.col("stars") > 0).alias("weeks_with_stars"), F.sum("forks").alias("forks"),
             F.sum("human_events").alias("human_events"))
         first, second = F.col("first_half_stars"), F.col("second_half_stars")
@@ -466,6 +470,7 @@ def main() -> None:
     ap.add_argument("--start", default=PERIOD_START)
     ap.add_argument("--end", default=PERIOD_END)
     ap.add_argument("--namespace", default="gold")
+    ap.add_argument("--sources", default="silver")
     a = ap.parse_args()
     wanted = ORDER if a.tables == "all" else [t for t in ORDER if t in a.tables.split(",")]
     spark = spark_session("build-gold")
@@ -473,7 +478,7 @@ def main() -> None:
     spark.sql("CREATE NAMESPACE IF NOT EXISTS lake.ops")
     spark.sql("CREATE TABLE IF NOT EXISTS lake.ops.gold_runs (namespace STRING, table_name STRING, start_date STRING, "
               "end_date STRING, rows BIGINT, seconds DOUBLE, app_id STRING, run_ts TIMESTAMP) USING iceberg")
-    b = Builder(spark, a.namespace, a.start, a.end)
+    b = Builder(spark, a.namespace, a.start, a.end, a.sources.split(","))
     for name in wanted:
         spark.sparkContext.setJobDescription(f"gold.{name}")
         t0 = time.time()

@@ -56,8 +56,8 @@ flowchart TB
 
 | Node | Label | Workloads |
 |---|---|---|
-| server-0 | `role=stateful` | SeaweedFS master, filer/S3 gateway and both volume servers, PostgreSQL, Spark Operator, History Server |
-| agent-0 … agent-2 | `role=compute` | Spark driver and executors, downloader pods, Trino, Superset |
+| server-0 | `role=stateful` | SeaweedFS master, filer/S3 gateway and both volume servers, PostgreSQL, Spark Operator |
+| agent-0 … agent-2 | `role=compute` | Spark driver and executors, downloader pods, Trino, Superset, History Server |
 
 Stateful services are pinned to the server node. Stopping any agent node therefore exercises compute recovery without losing storage.
 
@@ -67,8 +67,8 @@ Stateful services are pinned to the server node. Stopping any agent node therefo
 
 | Tier | Bucket | Content | Backing store | Rationale |
 |---|---|---|---|---|
-| Raw | `gh-raw` | 552 immutable archives, 44.6 GB | volume server `volume-raw` (disk tag `hdd`), data directory on the host bind-mounted into the server node | Large, write-once, read sequentially by full-file scans |
-| Lake | `gh-lake`, `spark-logs` | Iceberg tables and Spark event logs, about 10 GB | volume server `volume-lake` (disk tag `ssd`), persistent volume of the cluster | Smaller and read selectively with many random reads, so it is kept on a cluster-local volume |
+| Raw | `gh-raw` | 732 immutable archives, 58.7 GB | volume server `volume-raw` (disk tag `hdd`), data directory on the host bind-mounted into the server node | Large, write-once, read sequentially by full-file scans |
+| Lake | `gh-lake`, `spark-logs` | Iceberg tables (about 10 GB of current data files) and Spark event logs | volume server `volume-lake` (disk tag `ssd`), persistent volume of the cluster | Smaller and read selectively with many random reads, so it is kept on a cluster-local volume |
 
 Both tiers sit behind one S3 endpoint (the filer's S3 gateway). Placement is set per bucket path by a filer location rule that maps the bucket prefix to a disk tag.
 
@@ -92,7 +92,7 @@ Both tiers sit behind one S3 endpoint (the filer's S3 gateway). Placement is set
 ## 5. Processing design
 
 **Parsing (raw → silver)**
-- Each `.json.gz` file is one input split, because gzip is not splittable. About 80 MB compressed (≈ 600 MB JSON) becomes one task.
+- Each `.json.gz` file is read whole by one task, because gzip is not splittable. About 80 MB compressed is ≈ 600 MB of JSON. Spark packs small files into one task up to `spark.sql.files.maxPartitionBytes` (256 MB).
 - Lines are parsed with an explicit schema: the envelope plus the union of the selected payload fields. Fields outside the schema are ignored, so source schema drift cannot fail the job.
 - Rows are projected per event family immediately after parsing. Large nested objects and free text never enter a shuffle.
 - Deduplication on `event_id` within the processed date range.

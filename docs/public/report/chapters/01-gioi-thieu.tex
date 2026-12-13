@@ -33,18 +33,18 @@ Câu hỏi nghiệp vụ của đề tài: \emph{làm thế nào để một n�
 \begin{tabularx}{\textwidth}{L{4cm}Y}
 \toprule
 Nguồn & Tệp theo giờ của GH Archive (\code{https://data.gharchive.org})\\
-Kỳ dữ liệu & 01/07/2025 đến 30/09/2025\\
+Kỳ dữ liệu & 01/06/2025 đến 30/09/2025\\
 Lấy mẫu & 6 giờ mỗi ngày, cách đều 4 giờ, giờ bắt đầu xoay vòng theo ngày\\
-Số tệp & 552 tệp theo giờ\\
-Dung lượng nén & 44,56\,GB\\
-Số sự kiện & 85.280.352 sự kiện duy nhất\\
+Số tệp & 732 tệp theo giờ\\
+Dung lượng nén & 58,66\,GB\\
+Số sự kiện & 112.335.655 sự kiện duy nhất\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\textbf{Lý do chọn kỳ dữ liệu.} Từ tháng 10/2025, API sự kiện của GitHub cắt giảm nội dung: ví dụ PushEvent không còn các trường về số commit. Đến cuối năm 2026, mỗi tệp theo giờ chỉ còn vài nghìn sự kiện và không còn PushEvent, CreateEvent hay DeleteEvent. Ba tháng được chọn là khoảng gần nhất có đầy đủ nội dung.
+\textbf{Lý do chọn kỳ dữ liệu.} Từ tháng 10/2025, API sự kiện của GitHub cắt giảm nội dung: ví dụ PushEvent không còn các trường về số commit. Đến cuối năm 2026, mỗi tệp theo giờ chỉ còn vài nghìn sự kiện và không còn PushEvent, CreateEvent hay DeleteEvent. Bốn tháng được chọn có đầy đủ nội dung.
 
-\textbf{Lý do lấy mẫu.} Toàn bộ ba tháng chiếm khoảng 178\,GB nén. Lấy một phần tư số giờ giữ dữ liệu trong giới hạn lưu trữ mà vẫn có: chuỗi theo ngày liên tục, phủ đều múi giờ trong từng ngày, và đủ cả 24 giờ sau mỗi 4 ngày. Mọi số đếm trong báo cáo là số quan sát được trong các giờ được lấy mẫu.
+\textbf{Lý do lấy mẫu.} Toàn bộ bốn tháng chiếm khoảng 235\,GB nén. Lấy một phần tư số giờ còn 58,66\,GB mà vẫn giữ được: chuỗi theo ngày liên tục, phủ đều múi giờ trong từng ngày, và đủ cả 24 giờ sau mỗi 4 ngày. Mọi số đếm trong báo cáo là số quan sát được trong các giờ được lấy mẫu.
 
 \section{Yêu cầu đối với hệ thống}
 \begin{enumerate}
@@ -53,6 +53,6 @@ Số sự kiện & 85.280.352 sự kiện duy nhất\\
   \item Dữ liệu tinh chế lưu thành bảng Iceberg/Parquet có phân vùng, tách trường chung và trường riêng theo loại sự kiện.
   \item Trả lời các câu hỏi phân tích bằng công việc phân tán và truy vấn SQL trên hàng chục triệu sự kiện.
   \item Có dashboard tương tác.
-  \item Có thí nghiệm định lượng về định dạng lưu trữ, phân vùng, mở rộng ngang, phục hồi sau lỗi, phân tích kế hoạch thực thi và quy mô dữ liệu (10 triệu, 50 triệu, 85,3 triệu và 112,3 triệu sự kiện; mốc cuối thêm tháng 06/2025 và chỉ dùng cho thí nghiệm này).
+  \item Có thí nghiệm định lượng về định dạng lưu trữ, phân vùng, mở rộng ngang, phục hồi sau lỗi, phân tích kế hoạch thực thi và quy mô dữ liệu.
   \item Toàn bộ hệ thống chạy trên Kubernetes và tái lập được từ kho mã.
 \end{enumerate}

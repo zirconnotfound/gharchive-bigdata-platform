@@ -6,24 +6,29 @@ Hệ thống đi theo chuỗi: nguồn dữ liệu, thu nhận, kho đối tư�
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=1.15cm, text width=2.9cm},
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=1.2cm, text width=2.6cm},
   store/.style={box, fill=black!8},
-  arr/.style={-{Stealth[length=2.2mm]}, thick}]
-  \node[box] (gh) {GH Archive\\tệp \texttt{.json.gz} theo giờ};
-  \node[box, right=1.0cm of gh] (dl) {Bộ tải\\Kubernetes Job};
-  \node[store, right=1.0cm of dl] (raw) {Lớp gốc\\SeaweedFS\\bucket \code{gh-raw}};
-  \node[box, below=1.2cm of raw] (spark) {Apache Spark\\trên Kubernetes};
-  \node[store, left=1.0cm of spark] (lake) {Bảng Iceberg\\bucket \code{gh-lake}};
-  \node[box, left=1.0cm of lake] (trino) {Trino\\SQL};
-  \node[box, below=1.2cm of trino] (superset) {Apache Superset\\dashboard};
-  \node[store, below=1.2cm of lake] (pg) {PostgreSQL\\manifest, catalog};
-  \draw[arr] (gh) -- (dl);
-  \draw[arr] (dl) -- (raw);
-  \draw[arr] (raw) -- (spark);
-  \draw[arr] (spark) -- (lake);
-  \draw[arr] (lake) -- (trino);
-  \draw[arr] (trino) -- (superset);
-  \draw[arr, dashed] (pg) -- (lake);
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1.5pt}]
+  \node[box] (gh) at (1.5,0) {GH Archive\\tệp \texttt{.json.gz} theo giờ};
+  \node[box] (dl) at (6.3,0) {Bộ tải\\Kubernetes Job};
+  \node[store] (raw) at (10.9,0) {\textbf{Lớp gốc}\\SeaweedFS\\\code{gh-raw}};
+  \node[store] (pg) at (6.3,-2.5) {PostgreSQL\\manifest, catalog, metadata};
+  \node[box] (spark) at (10.9,-2.5) {Apache Spark\\driver, executor};
+  \node[box, text width=1.7cm] (hs) at (14.9,-2.5) {History Server};
+  \node[box] (ss) at (1.5,-5) {Apache Superset\\dashboard};
+  \node[box] (trino) at (6.3,-5) {Trino\\coordinator, worker};
+  \node[store] (lake) at (10.9,-5) {\textbf{Bảng Iceberg}\\silver, gold\\\code{gh-lake}};
+  \draw[arr] (gh) -- node[lbl, above] {HTTPS} (dl);
+  \draw[arr] (dl) -- node[lbl, above] {ghi,\\SHA-256} (raw);
+  \draw[arr] (dl) -- node[lbl, right] {manifest} (pg);
+  \draw[arr] (raw) -- node[lbl, right] {đọc qua S3A} (spark);
+  \draw[arr] (spark) -- node[lbl, right] {commit Iceberg} (lake);
+  \draw[arr, <->] (spark) -- node[lbl, above] {catalog} (pg);
+  \draw[arr, <->] (trino) -- node[lbl, right] {catalog} (pg);
+  \draw[arr] (lake) -- node[lbl, above] {đọc} (trino);
+  \draw[arr] (trino) -- node[lbl, above] {SQL} (ss);
+  \draw[arr, dashed] (spark) -- node[lbl, above] {event log} (hs);
 \end{tikzpicture}
 \caption{Luồng dữ liệu của hệ thống}
 \label{fig:luong}
@@ -45,26 +50,179 @@ Phục vụ & Bảng silver, gold $\rightarrow$ kết quả SQL & Truy vấn & C
 \end{table}
 
 \section{Triển khai}
-Hệ thống chạy trên một cluster k3s tạo bằng k3d, gồm một nút điều khiển và ba nút tính toán, trên một máy có 16 CPU logic và 16\,GB RAM; cluster được cấp 12 CPU và 12\,GB RAM.
+Hệ thống chạy trên một cluster k3s tạo bằng k3d, gồm một nút điều khiển và ba nút tính toán trên một máy vật lý; cluster được cấp 12 CPU và 12\,GB RAM. Mỗi nút là một container Docker (Hình~\ref{fig:trienkhai}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm,
+  pod/.style={draw, rounded corners=1.5pt, fill=white, align=center, font=\footnotesize, inner sep=2pt,
+    minimum height=0.6cm},
+  podfree/.style={pod, densely dashed}]
+  \draw[rounded corners=3pt] (0,1.85) rectangle (16,-6.45);
+  \node[font=\footnotesize\bfseries, anchor=west] at (0.15,1.55) {Máy chủ};
+  \node[pod, fill=black!8, minimum width=4.2cm] (dir) at (2.55,0.95) {Thư mục tệp gốc};
+  \node[pod, fill=black!8, minimum width=10.7cm] at (10.35,0.95)
+    {Load balancer k3d: 8333 (S3), 8080 (Trino), 8088 (Superset), 18080 (History)};
+  \draw[black!60, rounded corners=3pt] (0.15,0.4) rectangle (15.85,-6.3);
+  \node[font=\footnotesize] at (10.35,0.13) {Cluster k3d trên Docker Engine: 12 CPU, 12\,GB RAM};
+  \draw[rounded corners=2pt, fill=black!8] (0.3,-0.15) rectangle (4.8,-6.15);
+  \node[font=\small\bfseries] at (2.55,-0.45) {server-0};
+  \node[font=\scriptsize] at (2.55,-0.85) {\texttt{role=stateful}, điều khiển};
+  \foreach \y/\t in {-1.45/{SeaweedFS master}, -2.2/{SeaweedFS filer (S3)}, -2.95/{volume-raw, volume-lake},
+      -3.7/{PostgreSQL}, -4.45/{Operator: controller}, -5.2/{Operator: webhook}}
+    \node[pod, minimum width=4.1cm] at (2.55,\y) {\t};
+  \foreach \x/\n in {5.0/agent-0, 8.65/agent-1, 12.3/agent-2} {
+    \draw[rounded corners=2pt, fill=black!3] (\x,-0.15) rectangle (\x+3.4,-6.15);
+    \node[font=\small\bfseries] at (\x+1.7,-0.45) {\n};
+    \node[font=\scriptsize] at (\x+1.7,-0.85) {\texttt{role=compute}};
+    \node[podfree, minimum width=3cm] at (\x+1.7,-1.7) {Spark executor};
+    \node[podfree, minimum width=3cm] at (\x+1.7,-2.65) {Pod tải dữ liệu};
+    \node[podfree, minimum width=3cm] at (\x+1.7,-3.6) {Trino ($\le$ 1 pod)};
+  }
+  \node[pod, minimum width=3cm] at (14,-4.55) {Superset};
+  \draw[-{Stealth[length=2mm]}, thick, densely dashed] (dir.south) -- (2.55,-0.15);
+  \node[font=\scriptsize, anchor=west] at (2.65,0.13) {bind mount};
+\end{tikzpicture}
+\caption{Sơ đồ triển khai: nét liền là thành phần ghim vào một nút, nét đứt là thành phần do bộ lập lịch đặt}
+\label{fig:trienkhai}
+\end{figure}
+
+Vị trí pod được quyết định bằng ba quy tắc:
+\begin{itemize}
+  \item Dịch vụ có trạng thái được ghim vào nút điều khiển theo nhãn, nên việc dừng một nút tính toán kiểm tra được khả năng phục hồi tính toán mà không làm mất dữ liệu.
+  \item Driver, executor, pod tải dữ liệu, Trino và History Server chỉ chạy trên nút tính toán; nút cụ thể do bộ lập lịch chọn. Quy tắc anti-affinity cho phép mỗi nút tối đa một pod Trino.
+  \item Superset được ghim vào \code{agent-2}. Image được nạp thẳng vào các nút cần dùng, không qua registry.
+\end{itemize}
+
+\section{Liên kết giữa các thành phần}
+Các nút cùng nằm trên một mạng Docker có địa chỉ cố định (\texttt{172.28.0.0/16}). Pod trên các nút khác nhau liên lạc qua mạng overlay của k3s (Flannel) và gọi nhau bằng tên dịch vụ do CoreDNS phân giải, dạng \code{<dịch-vụ>.<namespace>.svc.cluster.local}. Truy cập từ máy chủ đi qua load balancer của k3d tới các dịch vụ kiểu NodePort.
+
+Các thành phần được chia vào bốn namespace: \texttt{storage} (kho đối tượng, PostgreSQL), \texttt{ingest} (bộ tải), \texttt{spark} (operator, ứng dụng Spark, History Server) và \texttt{serving} (Trino, Superset). Thông tin xác thực được cấp qua Secret của từng namespace.
 
 \begin{table}[H]
 \centering
-\caption{Vai trò các nút}
-\begin{tabularx}{\textwidth}{L{3cm}L{3.5cm}Y}
+\caption{Kết nối giữa các thành phần}
+\begin{tabularx}{\textwidth}{L{3cm}L{6.6cm}Y}
 \toprule
-\textbf{Nút} & \textbf{Nhãn} & \textbf{Thành phần}\\
+\textbf{Từ} & \textbf{Đến (dịch vụ, cổng)} & \textbf{Trao đổi}\\
 \midrule
-\code{server-0} & \code{role=stateful} & SeaweedFS (master, filer/S3, hai volume server), PostgreSQL, Spark Operator, History Server\\
-\code{agent-0} đến \code{agent-2} & \code{role=compute} & Driver và executor Spark, pod tải dữ liệu, Trino, Superset\\
+Pod tải dữ liệu & \texttt{data.gharchive.org} (HTTPS) & Tải tệp theo giờ\\
+Pod tải dữ liệu & \texttt{s3.storage:8333} & Ghi đối tượng gốc\\
+Pod tải dữ liệu & \texttt{postgres.storage:5432}, db \texttt{ops} & Nhận việc, cập nhật manifest\\
+Spark driver & Kubernetes API & Tạo pod executor\\
+Driver, executor & Kết nối trực tiếp giữa các pod & Giao task, shuffle\\
+Spark, Trino & \texttt{s3.storage:8333} & Đọc, ghi tệp của bảng\\
+Spark, Trino & \texttt{postgres.storage:5432}, db \texttt{iceberg} & Catalog Iceberg\\
+Superset & \texttt{trino.serving:8080} & Truy vấn SQL\\
+Superset & \texttt{postgres.storage:5432}, db \texttt{superset} & Định nghĩa dashboard\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Dịch vụ có trạng thái được ghim vào nút điều khiển, nên việc dừng một nút tính toán kiểm tra được khả năng phục hồi tính toán mà không làm mất dữ liệu.
+\section{Phân tích từng thành phần}
+Bộ tải dữ liệu được trình bày chi tiết ở Chương~\ref{ch:thunhan}. Mục này phân tích lớp lưu trữ, xử lý và truy vấn.
 
-Kho đối tượng có hai tầng sau cùng một điểm cuối S3. Tầng gốc nằm trên một thư mục của máy chủ: dữ liệu lớn, ghi một lần và đọc tuần tự. Tầng bảng nằm trên volume bền vững của cluster: nhỏ hơn và được đọc chọn lọc với nhiều lần đọc ngẫu nhiên.
+\subsection{Lớp lưu trữ}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=1cm, text width=3cm},
+  store/.style={box, fill=black!8},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}]
+  \node[box, text width=5cm, minimum height=0.8cm] (cl) at (6,0) {Bộ tải, Spark, Trino};
+  \node[box] (filer) at (6,-1.8) {\textbf{filer}\\S3 gateway, metadata};
+  \node[box] (master) at (11,-1.8) {\textbf{master}\\cấp và định vị volume};
+  \node[store, text width=4.4cm] (raw) at (3,-4) {\textbf{volume-raw} (nhãn \texttt{hdd})\\\code{gh-raw}\\thư mục trên máy chủ};
+  \node[store, text width=4.4cm] (lake) at (9,-4) {\textbf{volume-lake} (nhãn \texttt{ssd})\\\code{gh-lake}, \code{spark-logs}\\PersistentVolume 40\,GiB};
+  \draw[arr] (cl) -- node[font=\scriptsize, right] {S3} (filer);
+  \draw[arr, <->] (filer) -- (master);
+  \draw[arr] (filer) -- (raw);
+  \draw[arr] (filer) -- (lake);
+\end{tikzpicture}
+\caption{Các thành phần của kho đối tượng SeaweedFS}
+\end{figure}
 
-Bucket dữ liệu gốc bật S3 Object Lock ở chế độ GOVERNANCE với thời hạn giữ 180 ngày. Thông tin xác thực thông thường không xoá hay thay được phiên bản đã ghi.
+Ứng dụng chỉ làm việc với một điểm cuối S3 do \emph{filer} cung cấp. \emph{Master} quản lý volume và cho biết dữ liệu nằm ở volume server nào. Quy tắc theo đường dẫn đưa bucket \code{gh-raw} vào volume server nhãn \texttt{hdd}, các bucket còn lại vào volume server nhãn \texttt{ssd}. Tầng gốc nằm trên một thư mục của máy chủ: dữ liệu lớn, ghi một lần và đọc tuần tự. Tầng bảng nằm trên volume bền vững của cluster: nhỏ hơn và được đọc chọn lọc với nhiều lần đọc ngẫu nhiên. Mỗi đối tượng được lưu một bản.
+
+Bucket dữ liệu gốc bật S3 Object Lock ở chế độ GOVERNANCE với thời hạn giữ 180 ngày. Thông tin xác thực thông thường không xoá hay thay được phiên bản đã ghi. Mỗi thành phần có một cặp khoá riêng với quyền giới hạn theo bucket (Bảng~\ref{tab:quyen}).
+
+\begin{table}[H]
+\centering
+\caption{Quyền truy cập S3 theo thành phần}
+\label{tab:quyen}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Thành phần} & \code{gh-raw} & \code{gh-lake} & \code{spark-logs}\\
+\midrule
+Bộ tải & đọc, ghi & -- & --\\
+Spark & đọc & đọc, ghi & đọc, ghi\\
+Trino & -- & đọc, ghi & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+PostgreSQL giữ ba cơ sở dữ liệu tách biệt: \texttt{ops} (manifest của bộ tải), \texttt{iceberg} (catalog của bảng) và \texttt{superset} (định nghĩa dashboard).
+
+\subsection{Xử lý với Spark}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.25cm, text width=2.7cm},
+  store/.style={box, fill=black!8},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1.5pt}]
+  \node[box] (app) at (1.5,0) {Khai báo YAML\\{\scriptsize\texttt{SparkApplication}}};
+  \node[box] (op) at (5.7,0) {\textbf{Spark Operator}\\\code{server-0}};
+  \node[box] (drv) at (9.9,0) {\textbf{Driver}\\1 vCPU, 1\,GB};
+  \node[box] (exe) at (14.4,0) {\textbf{3 executor}\\mỗi pod 2 vCPU};
+  \node[box] (hs) at (5.7,-2.4) {\textbf{History Server}\\đọc \code{spark-logs}};
+  \node[store] (cat) at (9.9,-2.4) {\textbf{PostgreSQL}\\catalog Iceberg};
+  \node[store, text width=3cm] (s3) at (14.3,-2.4) {\textbf{SeaweedFS S3}\\\code{gh-raw}, \code{gh-lake}};
+  \draw[arr] (app) -- (op);
+  \draw[arr] (op) -- node[lbl, above] {tạo} (drv);
+  \draw[arr, <->] (drv) -- node[lbl, above] {task,\\kết quả} (exe);
+  \draw[arr] (drv) -- node[lbl, right] {commit} (cat);
+  \draw[arr, <->] (exe) -- node[lbl, right] {đọc, ghi} (s3);
+  \draw[arr, densely dashed] (drv) -- node[lbl, above left] {event log} (hs);
+\end{tikzpicture}
+\caption{Vòng đời một công việc Spark trên Kubernetes}
+\end{figure}
+
+Mỗi công việc là một đối tượng \code{SparkApplication}. Spark Operator tạo pod driver; driver lập kế hoạch và xin ba pod executor qua Kubernetes API, mỗi executor 2 vCPU, 1,4\,GB heap và 0,9\,GB bộ nhớ ngoài heap. Bốn công việc chạy theo thứ tự: tinh chế silver, kiểm tra silver, tổng hợp gold và kiểm tra gold.
+
+Cách driver và executor chia việc:
+\begin{itemize}
+  \item Spark chỉ đọc dữ liệu khi có hành động như đếm hoặc ghi bảng. Lúc đó driver lập kế hoạch và cắt nó thành các \emph{stage} tại những điểm phải chuyển dữ liệu giữa executor (\emph{shuffle}); mỗi stage gồm nhiều \emph{task}, chạy đồng thời tối đa 6 task.
+  \item Phép biến đổi \emph{hẹp} (đọc, lọc, chọn cột) làm độc lập trong từng task. Phép biến đổi \emph{rộng} (khử trùng, gộp, join, hàm cửa sổ) cần shuffle: task ghi kết quả trung gian ra đĩa cục bộ, task của stage sau kéo về qua mạng.
+  \item Adaptive Query Execution dùng kích thước đo được sau mỗi shuffle để gộp các phân vùng nhỏ.
+\end{itemize}
+Quy tắc và quy trình biến đổi được trình bày ở Chương~\ref{ch:mohinh}.
+
+\subsection{Truy vấn và dashboard}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.1cm, inner sep=2pt},
+  store/.style={box, fill=black!8},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  lbl/.style={font=\scriptsize, inner sep=1.5pt}]
+  \node[box, text width=1.4cm] (br) at (0.85,0) {Trình duyệt};
+  \node[box, text width=2cm] (ss) at (3.8,0) {\textbf{Superset}\\:8088};
+  \node[box, text width=2.9cm] (co) at (7.7,0) {\textbf{Trino coordinator}\\:8080};
+  \node[box, text width=2.3cm] (wk) at (11.6,0) {\textbf{Trino worker}\\1 hoặc 2 pod};
+  \node[store, text width=1.7cm] (s3) at (14.9,0) {\textbf{S3}\\\code{gh-lake}};
+  \node[store, text width=7cm, minimum height=0.8cm] (pg) at (5.75,-2) {\textbf{PostgreSQL}: db \texttt{superset}, db \texttt{iceberg}};
+  \draw[arr] (br) -- (ss);
+  \draw[arr] (ss) -- node[lbl, above] {SQL} (co);
+  \draw[arr] (co) -- node[lbl, above] {split} (wk);
+  \draw[arr] (wk) -- node[lbl, above] {đọc} (s3);
+  \draw[arr] (ss.south) -- (ss.south |- pg.north);
+  \draw[arr] (co.south) -- (co.south |- pg.north);
+\end{tikzpicture}
+\caption{Đường đi của một truy vấn dashboard}
+\end{figure}
+
+Superset gửi truy vấn SQL của từng biểu đồ tới Trino. \emph{Coordinator} phân tích SQL, đọc metadata của bảng, lập kế hoạch và chia công việc thành các split; nó không tự quét dữ liệu. \emph{Worker} đọc tệp Parquet, lọc, gộp và trao đổi dữ liệu với nhau. Trino đọc trực tiếp bảng Iceberg do Spark ghi, không có bản sao dữ liệu thứ hai. Superset là một pod, lưu metadata trong PostgreSQL và giữ kết quả truy vấn trong bộ đệm 300 giây.
 
 \section{Lựa chọn thành phần}
 Toàn bộ thành phần là phần mềm mã nguồn mở.
@@ -92,34 +250,4 @@ Quan sát & Spark History Server, metrics-server & Đủ số liệu stage, task
 \end{longtable}
 
 \section{Chế độ vận hành}
-Bộ nhớ cấp cho cluster không đủ cho toàn bộ thành phần cùng lúc, nên cluster chạy một trong hai chế độ; khi chuyển chế độ, các triển khai không dùng được thu về 0 bản sao.
-
-\begin{table}[H]
-\centering
-\caption{Hai chế độ vận hành}
-\begin{tabularx}{\textwidth}{L{3cm}Y}
-\toprule
-\textbf{Chế độ} & \textbf{Thành phần đang chạy}\\
-\midrule
-Xử lý & Kho đối tượng, PostgreSQL, Spark Operator, một ứng dụng Spark (driver và 3 executor, mỗi executor 2 vCPU)\\
-Phục vụ & Kho đối tượng, PostgreSQL, Trino (coordinator và 1 worker), Superset; khi đo truy vấn dùng 2 worker và tắt Superset\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section{Cơ chế chịu lỗi}
-\begin{table}[H]
-\centering
-\caption{Cơ chế phục hồi theo loại lỗi}
-\begin{tabularx}{\textwidth}{L{3.6cm}Y}
-\toprule
-\textbf{Lỗi} & \textbf{Cơ chế}\\
-\midrule
-Mất pod executor & Spark xếp lịch lại task, tính lại dữ liệu shuffle đã mất theo chuỗi phụ thuộc; Kubernetes tạo executor thay thế\\
-Mất nút tính toán & Như mất executor, phát hiện sau thời hạn heartbeat 120\,s; các executor còn lại có thể hoàn thành công việc\\
-Mất driver khi đang ghi & Tệp chưa commit không được bảng tham chiếu; commit nguyên tử theo từng bảng; chạy lại ghi đè đúng các phân vùng\\
-Mất pod tải dữ liệu & Hết thời hạn thuê thì công việc trở lại hàng đợi; tệp đã lưu được bỏ qua nhờ mã kiểm tra\\
-Mất worker Trino & Truy vấn đang chạy bị lỗi và được gửi lại\\
-\bottomrule
-\end{tabularx}
-\end{table}
+Cluster chạy ở một trong hai chế độ, các triển khai không dùng được thu về 0 bản sao. Chế độ xử lý gồm kho đối tượng, PostgreSQL, Spark Operator và một ứng dụng Spark. Chế độ phục vụ gồm kho đối tượng, PostgreSQL, Trino và Superset. Cơ chế phục hồi khi lỗi được trình bày cùng thí nghiệm ở Chương~\ref{ch:chiuloi}.

@@ -1,10 +1,7 @@
 \chapter{Phục vụ truy vấn và dashboard}
 
-\section{Cấu hình truy vấn}
-Trino 484 đọc trực tiếp các bảng Iceberg qua cùng catalog mà Spark ghi. Cấu hình đo gồm 1 coordinator (2\,GiB) và 2 worker (3,25\,GiB mỗi worker, heap JVM 55\,\% giới hạn), 8 luồng task mỗi worker, bộ nhớ truy vấn 1.200\,MB mỗi nút.
-
 \section{Độ trễ truy vấn}
-Mỗi truy vấn có một lượt làm nóng và ba lượt đo; giá trị là trung vị thời gian tại phía khách. Kết quả của ba lượt trùng nhau ở mọi truy vấn.
+Trino 484 đọc trực tiếp các bảng Iceberg qua cùng catalog mà Spark ghi. Cấu hình đo gồm 1 coordinator (2\,GiB) và 2 worker (3,25\,GiB mỗi worker, heap JVM 55\,\% giới hạn), 8 luồng task mỗi worker, bộ nhớ truy vấn 1.200\,MB mỗi nút; Superset được giới hạn 1,25\,GiB. Mỗi truy vấn có một lượt làm nóng và ba lượt đo; giá trị là trung vị thời gian tại phía khách. Kết quả của ba lượt trùng nhau ở mọi truy vấn.
 
 \begin{table}[H]
 \centering
@@ -16,34 +13,34 @@ Mỗi truy vấn có một lượt làm nóng và ba lượt đo; giá trị là
 \toprule
 \textbf{Truy vấn} & \textbf{Trung vị (s)} & \textbf{Dữ liệu đọc (MB)} & \textbf{Bộ nhớ đỉnh (MB)}\\
 \midrule
-Số sự kiện theo ngày và loại (silver) & 0,93 & 5,0 & 6\\
-Như trên, đọc bảng gold & 0,13 & 0,1 & 1\\
-100 kho mã nhiều người đóng góp nhất tháng 8 (silver) & 9,63 & 382,7 & 1.329\\
-Như trên, đọc bảng gold & 0,14 & 1,6 & 0\\
-Lịch sử hoạt động của một kho mã & 1,91 & 401,2 & 41\\
-Tỷ lệ hợp nhất theo tuần của kho mã tổ chức & 3,30 & 373,3 & 265\\
-Commit, người đẩy và kho mã theo tuần (53,9 triệu push) & 2,23 & 345,9 & 106\\
-Người và kho mã duy nhất theo tháng, chính xác & 11,35 & 743,1 & 1.109\\
-Như trên, xấp xỉ bằng HyperLogLog & 3,21 & 571,4 & 158\\
-20 kho mã nhiều sao nhất và đà tăng theo tuần (silver) & 5,62 & 1.005,2 & 418\\
-Như trên, đọc bảng gold & 3,81 & 428,4 & 523\\
-Chuỗi hoạt động theo ngày cho dashboard & 0,12 & 0,7 & 0\\
-Danh sách theo dõi tăng trưởng tuần mới nhất & 0,24 & 0,2 & 0\\
+Số sự kiện theo ngày và loại (silver) & 1,52 & 6,6 & 12\\
+Như trên, đọc bảng gold & 0,12 & 0,2 & 0\\
+100 kho mã nhiều người đóng góp nhất tháng 8 (silver) & 7,77 & 382,7 & 1.311\\
+Như trên, đọc bảng gold & 0,13 & 1,6 & 0\\
+Lịch sử hoạt động của một kho mã & 2,03 & 533,7 & 51\\
+Tỷ lệ hợp nhất theo tuần của kho mã tổ chức & 3,53 & 496,8 & 226\\
+Commit, người đẩy và kho mã theo tuần (70,7 triệu push) & 2,62 & 459,0 & 115\\
+Người và kho mã duy nhất theo tháng, chính xác & 15,42 & 984,1 & 1.486\\
+Như trên, xấp xỉ bằng HyperLogLog & 3,43 & 757,7 & 163\\
+20 kho mã nhiều sao nhất và đà tăng theo tuần (silver) & 5,52 & 1.303,5 & 328\\
+Như trên, đọc bảng gold & 4,07 & 559,8 & 656\\
+Chuỗi hoạt động theo ngày cho dashboard & 0,09 & 0,9 & 1\\
+Danh sách theo dõi tăng trưởng tuần mới nhất & 0,16 & 0,4 & 1\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Đọc bảng gold nhanh hơn đọc silver từ 1,5 đến 71 lần với cùng kết quả hoặc cùng cơ sở xếp hạng.
+Đọc bảng gold nhanh hơn đọc silver từ 1,4 đến 60 lần với cùng kết quả hoặc cùng cơ sở xếp hạng.
 
 \section{Thiết kế truy vấn trong giới hạn bộ nhớ}
 Hai dạng truy vấn vượt giới hạn 1.200\,MB mỗi nút và được viết lại:
 \begin{itemize}
-  \item Hai phép \code{count(DISTINCT)} trên hai khoá trong cùng một phép tổng hợp trên 85 triệu dòng được thay bằng mỗi khoá một phép tổng hợp hai mức rồi nối theo cột nhóm.
-  \item Tổng hợp mọi cặp kho mã--tuần (khoảng 20 triệu nhóm) trước khi xếp hạng được thay bằng xếp hạng kho mã từ sự kiện gắn sao trước, rồi chỉ tổng hợp 20 kho mã được chọn.
+  \item Hai phép \code{count(DISTINCT)} trên hai khoá trong cùng một phép tổng hợp trên 112 triệu dòng được thay bằng mỗi khoá một phép tổng hợp hai mức rồi nối theo cột nhóm.
+  \item Tổng hợp mọi cặp kho mã--tuần (khoảng 26 triệu nhóm) trước khi xếp hạng được thay bằng xếp hạng kho mã từ sự kiện gắn sao trước, rồi chỉ tổng hợp 20 kho mã được chọn.
 \end{itemize}
 
 \section{Dashboard}
-Hai dashboard Superset gồm 24 biểu đồ và 4 bộ lọc, đọc từ 13 tập dữ liệu trên lớp gold. Định nghĩa được khai báo bằng mã và áp qua REST API nên dựng lại được. Một trình duyệt không giao diện mở cả hai trang và kiểm tra mọi yêu cầu dữ liệu biểu đồ: 24/24 biểu đồ tải không lỗi, toàn bộ dữ liệu về sau 3,4 đến 4,3 giây (một lần đo, 1 worker Trino).
+Hai dashboard Superset gồm 24 biểu đồ và 4 bộ lọc, đọc từ 13 tập dữ liệu trên lớp gold. Định nghĩa được khai báo bằng mã và áp qua REST API nên dựng lại được. Một trình duyệt không giao diện mở cả hai trang và kiểm tra mọi yêu cầu dữ liệu biểu đồ: 24/24 biểu đồ tải không lỗi, toàn bộ dữ liệu về sau 4,1 đến 7,6 giây (một lần đo, 1 worker Trino).
 
 \begin{figure}[H]
 \centering

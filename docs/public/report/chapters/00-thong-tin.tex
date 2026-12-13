@@ -1,0 +1,49 @@
+\chapter*{Thông tin thực hiện}
+\addcontentsline{toc}{chapter}{Thông tin thực hiện}
+\begin{spacing}{1.1}
+
+\section*{Mã nguồn}
+\addcontentsline{toc}{section}{Mã nguồn}
+Kho mã GitHub: \ifx\khoma\empty \textbf{chưa công bố}\else \url{\khoma}\fi.
+
+Tệp \code{README.md} ở thư mục gốc hướng dẫn dựng lại toàn bộ hệ thống, gồm cả dữ liệu: cài công cụ, chạy một lệnh với 14 ngày dữ liệu, rồi mở rộng ra đủ bốn tháng.
+
+\section*{Phân công công việc}
+\addcontentsline{toc}{section}{Phân công công việc}
+Nhóm có một thành viên, thực hiện toàn bộ công việc.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{L{3.6cm}Yr}
+\toprule
+\textbf{Thành viên} & \textbf{Công việc} & \textbf{Tỷ lệ}\\
+\midrule
+Nguyễn Công Sơn\newline 20230061 &
+Xác định bài toán, phạm vi dữ liệu và kiến trúc; thu nhận dữ liệu; tinh chế và tổng hợp bằng Spark; phân tích; phục vụ truy vấn và dashboard; thí nghiệm; tài liệu, báo cáo, slide và demo &
+100\,\%\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Sử dụng công cụ AI}
+\addcontentsline{toc}{section}{Sử dụng công cụ AI}
+Công cụ sử dụng: \textbf{Claude Code} của Anthropic (trợ lý lập trình chạy mô hình Claude), dùng trong suốt quá trình thực hiện. Sinh viên nêu yêu cầu, chọn phương án và phê duyệt các quyết định về phạm vi, thiết kế và trình bày; công cụ soạn mã và văn bản, chạy lệnh và thu thập số liệu.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{L{3cm}L{4.2cm}Y}
+\toprule
+\textbf{Phần việc} & \textbf{Vị trí trong kho mã} & \textbf{Mục đích sử dụng}\\
+\midrule
+Kế hoạch và thiết kế & \code{docs/public/} & Khảo sát dữ liệu, đề xuất kiến trúc, ước lượng dung lượng, soạn kế hoạch thí nghiệm\\
+Triển khai hạ tầng & \code{infra/}, \code{images/}, \code{scripts/}, \code{Makefile} & Viết cấu hình Kubernetes, Dockerfile, script triển khai\\
+Thu nhận, biến đổi, phân tích & \code{ingestion/}, \code{spark/}, \code{trino/} & Viết và gỡ lỗi mã, viết các phép đối soát dữ liệu\\
+Dashboard & \code{superset/} & Viết định nghĩa biểu đồ và phép kiểm tra tự động\\
+Thí nghiệm & \code{experiments/} & Viết công cụ đo, chạy các lượt đo, tổng hợp kết quả\\
+Tài liệu trình bày & \code{docs/public/} & Soạn tài liệu, báo cáo, slide và kịch bản demo\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Số liệu trong báo cáo lấy từ các lượt chạy trên hệ thống, không do công cụ tự sinh. Tính đúng đắn của dữ liệu được kiểm bằng các phép đối soát tự động giữa các lớp và bằng dấu vân tay kết quả giữa các lượt đo. Sinh viên chịu trách nhiệm về nội dung nộp.
+\end{spacing}

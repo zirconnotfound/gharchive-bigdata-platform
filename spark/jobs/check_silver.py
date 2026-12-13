@@ -1,6 +1,6 @@
 """Data-quality checks on the silver layer (W5).
 
-Usage: check_silver.py [--start 2025-07-01 --end 2025-09-30]
+Usage: check_silver.py [--start 2025-06-01 --end 2025-09-30]
 
 Emits one BDSP_RESULT record with:
   - row count per silver table and its reconciliation against silver.events by event type
@@ -45,7 +45,7 @@ REQUIRED = {
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--start", default="2025-07-01")
+    ap.add_argument("--start", default="2025-06-01")
     ap.add_argument("--end", default="2025-09-30")
     a = ap.parse_args()
     spark = spark_session("check-silver")

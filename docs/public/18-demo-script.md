@@ -1,10 +1,17 @@
 # Kịch bản demo
 
-Phần trình diễn trực tiếp dài khoảng 7 phút, đặt trong bài thuyết trình 15–20 phút. Kịch bản chạy trên hệ thống đã có dữ liệu toàn kỳ (2025-07-01 đến 2025-09-30). Không chạy lại toàn bộ luồng xử lý trong buổi trình bày: một lượt `make demo` với 14 ngày dữ liệu mất khoảng 35 phút.
+Phần trình diễn trực tiếp dài khoảng 7 phút, đặt trong bài thuyết trình 15–20 phút. Kịch bản chạy trên hệ thống đã có dữ liệu toàn kỳ (2025-06-01 đến 2025-09-30). Không chạy lại toàn bộ luồng xử lý trong buổi trình bày: một lượt `make demo` với 14 ngày dữ liệu mất khoảng 35 phút.
 
 Mọi lệnh chạy trong terminal, tại thư mục gốc của repository.
 
 ## 1. Chuẩn bị (khoảng 5 phút, làm trước buổi trình bày)
+
+**Máy chiếu.** Buổi trình bày trình chiếu qua cổng HDMI hoặc VGA. Kiểm tra trước, không để đến giờ trình bày mới cắm máy:
+
+- xác định máy tính có cổng nào; chuẩn bị đầu chuyển (HDMI–VGA, hoặc USB-C sang HDMI/VGA) và cáp;
+- cắm thử với máy chiếu, chọn chế độ nhân đôi màn hình để terminal và trình duyệt hiện giống nhau ở hai nơi;
+- ở độ phân giải của máy chiếu, chỉnh cỡ chữ terminal và mức phóng to trình duyệt cho đến khi đọc được từ cuối phòng;
+- mở sẵn tệp slide PDF (khổ 16:9; máy chiếu 4:3 hiển thị có viền trên và dưới) và giữ một bản sao trên USB.
 
 Điều kiện máy: cắm sạc, tắt chế độ ngủ, đóng các ứng dụng tốn RAM (cluster dùng tới 12 GB).
 
@@ -64,7 +71,7 @@ make ingest START=2025-07-01 END=2025-07-14     # chạy lại: khoảng 20 s
 
 Kết quả cần chỉ ra:
 
-- 552 tệp `stored`, 44,56 GB nén;
+- 732 tệp `stored`, 58,66 GB nén;
 - bucket raw bật Object Lock, chế độ GOVERNANCE, giữ 180 ngày;
 - chạy lại thu thập: `84 hours, 0 new`, không tải thêm tệp nào.
 
@@ -79,7 +86,7 @@ tq "SELECT count(*) AS partitions, sum(record_count) AS records, sum(file_count)
 tq "SELECT committed_at, operation, summary['total-records'] AS records FROM lake.silver.\"events\$snapshots\" ORDER BY committed_at DESC LIMIT 5"
 ```
 
-Kết quả cần chỉ ra: 92 phân vùng theo ngày, 85.280.352 sự kiện, 92 tệp; lịch sử snapshot của Iceberg.
+Kết quả cần chỉ ra: 122 phân vùng theo ngày, 112.335.655 sự kiện, 122 tệp; lịch sử snapshot của Iceberg.
 
 Nội dung nói: tầng silver gồm bảng sự kiện chung và các bảng theo nhóm loại sự kiện; tầng gold là các bảng tổng hợp mà dashboard đọc.
 
@@ -100,7 +107,7 @@ Các điểm cần chỉ ra trong kế hoạch thực thi, đọc từ dưới l
 | Fragment 4, quét bảng | 31 split, đọc 24,54 triệu dòng, 365 MB | Iceberg bỏ qua các phân vùng ngoài tháng 8 |
 | Fragment 4, lọc | loại 34,5 % số dòng | Lọc bot và loại sự kiện không tính là đóng góp |
 | Fragment 3 | nhận 12,05 triệu dòng, 774 MB | Trao đổi dữ liệu theo khoá để đếm người đóng góp phân biệt |
-| Fragment 2 và 1 | còn 6,18 triệu dòng, sau đó 100 dòng | Gộp theo repository, lấy 100 kết quả đầu |
+| Fragment 2 và 1 | còn 6,16 triệu dòng, sau đó 100 dòng | Gộp theo repository, lấy 100 kết quả đầu |
 
 ### 2.5. Dashboard (5:00–7:00)
 
@@ -127,12 +134,13 @@ Nội dung nói: dữ liệu lấy mẫu 6 giờ mỗi ngày, nên các con số
 | Spark chạy phân tán thế nào | History Server: mở một ứng dụng `exp-wagg`, xem DAG, stage, lượng shuffle |
 | Chịu lỗi | Xoá executor hoặc dừng một node giữa job: Spark chạy lại task đã mất, kết quả trùng khớp lượt không lỗi. Xoá một worker Trino: truy vấn đang chạy thất bại, gửi lại cho cùng kết quả. Bản ghi từng lượt trong `experiments/w11/` |
 | Tái lập | `make demo` dựng cluster, tải 84 tệp, xử lý silver và gold, kiểm tra và dựng dashboard; dừng ở bước lỗi đầu tiên |
-| Chạy toàn bộ truy vấn | `kubectl -n serving exec -i deploy/trino-coordinator -- trino < trino/queries.sql` (khoảng 105 s với 2 worker; cần dừng Superset và chạy `TRINO_WORKERS=2 bash scripts/trino-up.sh`) |
+| Chạy toàn bộ truy vấn | `kubectl -n serving exec -i deploy/trino-coordinator -- trino < trino/queries.sql` (đo với 2 worker: dừng Superset và chạy `TRINO_WORKERS=2 bash scripts/trino-up.sh` trước) |
 
 ## 4. Xử lý sự cố
 
 | Hiện tượng | Cách xử lý |
 |---|---|
+| `kubectl logs` hoặc `exec` báo `x509: certificate is valid for …, not …` ngay sau khi khởi động | Docker cấp lại địa chỉ cho các node. Chờ tối đa 5 phút để Kubernetes cập nhật địa chỉ rồi chạy lại |
 | `cluster-up.sh` báo `stopped returning log lines` | Tệp log của container server bị hỏng sau lần tắt đột ngột. Chạy `k3d cluster stop bdsp`, rồi `sudo truncate -s 0 "$(docker inspect k3d-bdsp-server-0 --format '{{.LogPath}}')"`, rồi `bash scripts/cluster-up.sh` |
 | Trino không trả lời ngay sau khi khởi động | Chờ `select count(*) from system.runtime.nodes where state='active'` trả về đủ số node |
 | Superset chưa mở được | Chờ pod `superset` ở trạng thái `Running` (khởi động lần đầu trong phiên khoảng 2–3 phút) |

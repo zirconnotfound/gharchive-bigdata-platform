@@ -16,7 +16,7 @@
 | Correctness | Every run records a result fingerprint (row count plus an order-independent hash of the output). Configurations are compared only when fingerprints match |
 | Output | One JSON record per run: experiment, configuration, run number, metrics, fingerprint |
 
-**Datasets.** The dataset is cut into subsets by date range. With about 0.92 M sampled events per day, the subsets are:
+**Datasets.** The dataset is cut into subsets by date range. With about 0.92 M sampled events per day, the subsets are (SFULL is the July–September part; S112, the point beyond 100 million events, is the whole dataset):
 
 | Subset | Date range | Events |
 |---|---|---|

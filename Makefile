@@ -1,8 +1,8 @@
 # Entry points. Run on Linux from the project root.
 SHELL := /bin/bash
 export PATH := $(HOME)/.local/bin:$(PATH)
-START ?= 2025-07-01
-END ?= 2025-09-30
+START ?=
+END ?=
 DEMO_END ?= 2025-07-14
 
 .PHONY: help demo cluster storage spark history serving-down ingest silver check-silver gold check-gold serve dashboard-check stop
@@ -30,9 +30,9 @@ serving-down:
 ingest:
 	bash scripts/run-ingest.sh $(START) $(END)
 silver:
-	bash scripts/run-spark-app.sh curate-silver --start $(START) --end $(END) --batch-days 2
+	bash scripts/run-spark-app.sh curate-silver --start $(or $(START),2025-06-01) --end $(or $(END),2025-09-30) --batch-days 2
 check-silver:
-	bash scripts/run-spark-app.sh check-silver --start $(START) --end $(END)
+	bash scripts/run-spark-app.sh check-silver --start $(or $(START),2025-06-01) --end $(or $(END),2025-09-30)
 gold:
 	bash scripts/run-spark-app.sh build-gold
 check-gold:

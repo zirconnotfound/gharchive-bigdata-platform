@@ -1,6 +1,6 @@
 """Raw GH Archive archives -> Iceberg silver tables (W5).
 
-Usage (driver args): curate_silver.py --start 2025-07-01 --end 2025-09-30 [--batch-days 4] [--namespace silver]
+Usage (driver args): curate_silver.py --start 2025-06-01 --end 2025-09-30 [--batch-days 4] [--namespace silver]
 
 A namespace other than "silver" writes the same tables (and its own dq_batches) there; experiments use this to
 measure the production code path without touching the silver layer.
