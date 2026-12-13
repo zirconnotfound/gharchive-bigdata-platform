@@ -1,7 +1,7 @@
 \chapter{Phục vụ truy vấn và dashboard}
 
 \section{Độ trễ truy vấn}
-Trino 484 đọc trực tiếp các bảng Iceberg qua cùng catalog mà Spark ghi. Cấu hình đo gồm 1 coordinator (2\,GiB) và 2 worker (3,25\,GiB mỗi worker, heap JVM 55\,\% giới hạn), 8 luồng task mỗi worker, bộ nhớ truy vấn 1.200\,MB mỗi nút; Superset được giới hạn 1,25\,GiB. Mỗi truy vấn có một lượt làm nóng và ba lượt đo; giá trị là trung vị thời gian tại phía khách. Kết quả của ba lượt trùng nhau ở mọi truy vấn.
+Trino 484 đọc trực tiếp các bảng Iceberg qua cùng catalog mà Spark ghi. Cấu hình đo gồm 1 coordinator (2\,GiB) và 2 worker (3,25\,GiB mỗi worker, heap JVM 55\,\% giới hạn), 8 luồng task mỗi worker, bộ nhớ truy vấn 1.200\,MB mỗi nút; Superset được tắt trong khi đo. Mỗi truy vấn có một lượt làm nóng và ba lượt đo; giá trị là trung vị thời gian tại phía khách. Kết quả của ba lượt trùng nhau ở mọi truy vấn.
 
 \begin{table}[H]
 \centering

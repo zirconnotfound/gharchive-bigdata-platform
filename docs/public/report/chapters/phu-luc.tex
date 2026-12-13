@@ -3,7 +3,11 @@
 \chapter{Triển khai và tái lập}
 
 \section{Yêu cầu}
-Linux (Debian 13, systemd), tối thiểu 16\,GB RAM, 12 CPU logic và 80\,GB đĩa trống; khi thử nghiệm, cluster được cấp 12\,GB RAM, 12 CPU và 16\,GB swap. Cần cài Docker Engine, \code{kubectl}, \code{k3d} và \code{helm}.
+\begin{itemize}
+  \item \textbf{Máy}: Linux (Debian 13, systemd), tối thiểu 16\,GB RAM, 12 CPU logic, 80\,GB đĩa trống. Cluster được cấp 12\,GB RAM, 12 CPU và 16\,GB swap.
+  \item \textbf{Mạng}: truy cập HTTPS tới \code{data.gharchive.org}, Docker Hub, Maven Central, GitHub và kho Helm của Spark Operator.
+  \item \textbf{Công cụ trên máy}: Docker Engine, \code{make}, \code{git}, \code{python3}, \code{kubectl}, \code{k3d}, \code{helm}. Mọi thành phần còn lại chạy trong container.
+\end{itemize}
 
 \begin{table}[H]
 \centering
@@ -20,19 +24,474 @@ PostgreSQL & 17 & Apache Superset & 6.1.0\\
 \end{tabular}
 \end{table}
 
-\section{Chạy toàn bộ luồng}
-Từ thư mục gốc của kho mã:
+\section{Cài công cụ và lấy mã nguồn}
+Docker Engine cài từ kho của Debian. Sau khi thêm người dùng vào nhóm \code{docker} cần đăng nhập lại.
 {\small
 \begin{verbatim}
-make demo                      # 01--14/07/2025 (84 tệp, 6,2 GB)
-make demo DEMO_END=2025-09-30  # ba tháng 07--09/2025
-make help                      # các bước riêng lẻ
+sudo apt-get update
+sudo apt-get install -y docker.io make curl git python3
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
 \end{verbatim}
 }
+Ba công cụ Kubernetes được đặt trong \code{~/.local/bin}, không cần quyền quản trị:
+{\small
+\begin{verbatim}
+mkdir -p ~/.local/bin && cd ~/.local/bin
+curl -sLo kubectl \
+  https://dl.k8s.io/release/v1.35.10/bin/linux/amd64/kubectl
+curl -sLo k3d \
+  https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64
+curl -sL https://get.helm.sh/helm-v3.22.1-linux-amd64.tar.gz |
+  tar xz --strip-components=1 linux-amd64/helm
+chmod +x kubectl k3d helm
+export PATH=$HOME/.local/bin:$PATH
 
-Để có đủ bốn tháng, chạy \code{bash scripts/run-ingest.sh} (không tham số) rồi \code{make silver check-silver gold check-gold}.
+git clone \
+  https://github.com/zirconnotfound/gharchive-bigdata-platform.git
+cd gharchive-bigdata-platform
+\end{verbatim}
+}
+Mọi lệnh từ đây chạy tại thư mục gốc của kho mã.
 
-Các bước gồm: tạo cluster, triển khai lưu trữ và Spark Operator, tải dữ liệu, dựng và kiểm tra silver, dựng và kiểm tra gold, khởi động phục vụ và kiểm tra dashboard. Mỗi bước chạy lại được an toàn. Lượt đo với 14 ngày trên cluster đã có sẵn dữ liệu và image mất khoảng 35 phút: tinh chế silver 726 s, dựng gold 897 s, 28/28 phép đối soát đạt.
+\section{Dựng hệ thống theo từng bước}
+Các bước dưới đây dựng hệ thống với 14 ngày dữ liệu (01--14/07/2025), chạy lần lượt trong một cửa sổ lệnh \code{bash}. Ở mỗi bước, lệnh \code{make} ở cột trái và các lệnh ở cột phải cho cùng kết quả. Cột phải khai báo vài hàm (\code{key}, \code{load}, \code{ingest}, \code{spark_app}) và dùng lại ở bước sau.
+
+\subsection{Tạo cluster}
+{\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}
+\begin{paracol}{2}
+\footnotesize\bfseries Lệnh \texttt{make}
+\switchcolumn
+\footnotesize\bfseries Các lệnh tương đương
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make cluster
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+mkdir -p data/raw-store experiments/w9
+sed "s|\${RAW_STORE_DIR}|$PWD/data/raw-store|" \
+  infra/k3d/cluster.template.yaml > /tmp/bdsp-cluster.yaml
+k3d cluster create --config /tmp/bdsp-cluster.yaml
+kubectl get nodes -L role
+\end{verbatim}
+\end{paracol}\par}
+Cluster \code{bdsp} gồm một node điều khiển (\code{role=stateful}) và ba node tính toán (\code{role=compute}); các cổng 8333 (S3), 8080 (Trino), 8088 (Superset) và 18080 (History Server) được mở trên máy. \emph{Kết quả cần thấy}: bốn node ở trạng thái \code{Ready}.
+
+\subsection{Mật khẩu, Secret và lớp lưu trữ}
+{\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}
+\begin{paracol}{2}
+\footnotesize\bfseries Lệnh \texttt{make}
+\switchcolumn
+\footnotesize\bfseries Các lệnh tương đương
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make storage
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+# mật khẩu và khoá, chỉ sinh một lần (set -C không cho ghi đè)
+mkdir -p data/secrets && set -C
+rnd() { head -c 48 /dev/urandom | base64 |
+  tr -dc 'A-Za-z0-9' | head -c "$1"; }
+for id in admin ingest spark trino; do
+  printf 'ACCESS_KEY=%s\nSECRET_KEY=%s\n' "$(rnd 20)" "$(rnd 40)" \
+    > data/secrets/s3-$id.env
+done
+printf '%s=%s\n' POSTGRES_PASSWORD "$(rnd 24)" \
+  ICEBERG_PASSWORD "$(rnd 24)" \
+  OPS_PASSWORD "$(rnd 24)" SUPERSET_PASSWORD "$(rnd 24)" \
+  > data/secrets/postgres.env
+printf '%s=%s\n' SUPERSET_SECRET_KEY "$(rnd 48)" \
+  SUPERSET_ADMIN_PASSWORD "$(rnd 20)" > data/secrets/superset.env
+set +C
+
+# quyền S3 của từng thành phần
+key() { grep "^$2=" data/secrets/$1.env | cut -d= -f2-; }
+cred() { printf '[{"accessKey":"%s","secretKey":"%s"}]' \
+  "$(key s3-$1 ACCESS_KEY)" "$(key s3-$1 SECRET_KEY)"; }
+cat > data/secrets/s3-iam.json <<EOF
+{"identities": [
+ {"name": "admin", "credentials": $(cred admin),
+  "actions": ["Admin","Read","List","Tagging","Write"]},
+ {"name": "ingest", "credentials": $(cred ingest),
+  "actions": ["Read:gh-raw","List:gh-raw","Write:gh-raw"]},
+ {"name": "spark", "credentials": $(cred spark),
+  "actions": ["Read:gh-raw","List:gh-raw",
+   "Read:gh-lake","List:gh-lake","Write:gh-lake",
+   "Read:spark-logs","List:spark-logs","Write:spark-logs"]},
+ {"name": "trino", "credentials": $(cred trino),
+  "actions": ["Read:gh-lake","List:gh-lake","Write:gh-lake"]}]}
+EOF
+chmod 600 data/secrets/*.env
+
+# namespace và Kubernetes Secret
+for ns in storage ingest spark serving; do
+  kubectl create namespace $ns
+done
+secret() { kubectl -n $1 create secret generic $2 "${@:3}"; }
+s3secret() { secret $1 $2 \
+  --from-literal=AWS_ACCESS_KEY_ID=$(key $2 ACCESS_KEY) \
+  --from-literal=AWS_SECRET_ACCESS_KEY=$(key $2 SECRET_KEY); }
+
+secret storage seaweedfs-s3-iam \
+  --from-file=s3.json=data/secrets/s3-iam.json
+secret storage postgres --from-env-file=data/secrets/postgres.env
+s3secret storage s3-admin
+s3secret ingest s3-ingest
+s3secret spark s3-spark
+s3secret serving s3-trino
+secret ingest ops-db \
+  --from-literal=OPS_PASSWORD=$(key postgres OPS_PASSWORD)
+for ns in spark serving; do secret $ns iceberg-db \
+  --from-literal=ICEBERG_PASSWORD=$(key postgres ICEBERG_PASSWORD); done
+secret serving superset-db \
+  --from-literal=SUPERSET_PASSWORD=$(key postgres SUPERSET_PASSWORD)
+secret serving superset-app --from-env-file=data/secrets/superset.env
+
+# PostgreSQL, SeaweedFS và các bucket
+docker build -t bdsp/ingest:0.2 -f images/ingest/Dockerfile .
+docker pull chrislusf/seaweedfs:4.53
+docker pull postgres:17-alpine
+k3d image import -c bdsp \
+  bdsp/ingest:0.2 chrislusf/seaweedfs:4.53 postgres:17-alpine
+
+kubectl apply -f infra/k8s/storage/postgres.yaml \
+  -f infra/k8s/storage/seaweedfs.yaml
+for r in statefulset/postgres statefulset/seaweedfs-master \
+  deployment/seaweedfs-volume-raw statefulset/seaweedfs-volume-lake \
+  statefulset/seaweedfs-filer; do
+  kubectl -n storage rollout status $r --timeout=300s
+done
+
+kubectl apply -f infra/k8s/storage/storage-init-job.yaml
+kubectl -n storage wait --for=condition=complete job/storage-init \
+  --timeout=300s
+kubectl -n storage logs job/storage-init -c buckets
+\end{verbatim}
+\end{paracol}\par}
+Mật khẩu và khoá nằm trong \code{data/secrets/}; mỗi thành phần có khoá riêng, giới hạn theo bucket. PostgreSQL được tạo sẵn ba cơ sở dữ liệu (manifest, catalog Iceberg, Superset). Job \texttt{storage-init} đặt \code{gh-raw} lên volume của lớp gốc, phần còn lại lên volume của lớp bảng, rồi tạo \code{gh-raw} (Object Lock giữ 180 ngày), \code{gh-lake} và \code{spark-logs}. \emph{Kết quả cần thấy}: log liệt kê ba bucket và cấu hình Object Lock.
+
+\subsection{Cài Spark}
+{\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}
+\begin{paracol}{2}
+\footnotesize\bfseries Lệnh \texttt{make}
+\switchcolumn
+\footnotesize\bfseries Các lệnh tương đương
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make spark
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+load() {  # image node...
+  for n in "${@:2}"; do
+    docker save $1 | docker exec -i $n \
+      ctr -n k8s.io images import --digests -
+  done; }
+AGENTS="k3d-bdsp-agent-0 k3d-bdsp-agent-1 k3d-bdsp-agent-2"
+
+docker build -t bdsp/spark:0.10 -f images/spark/Dockerfile .
+load bdsp/spark:0.10 $AGENTS
+
+helm repo add spark-operator https://kubeflow.github.io/spark-operator
+helm repo update spark-operator
+helm upgrade --install spark-operator spark-operator/spark-operator \
+  --version 2.1.1 --namespace spark --create-namespace \
+  -f infra/helm/spark-operator-values.yaml --wait --timeout 5m
+kubectl -n spark get pods
+\end{verbatim}
+\end{paracol}\par}
+Image lớn nên chỉ được nạp vào ba node tính toán. \emph{Kết quả cần thấy}: pod của Spark Operator ở trạng thái \code{Running}.
+
+\subsection{Thu nhận dữ liệu}
+{\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}
+\begin{paracol}{2}
+\footnotesize\bfseries Lệnh \texttt{make}
+\switchcolumn
+\footnotesize\bfseries Các lệnh tương đương
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make ingest \
+  START=2025-07-01 \
+  END=2025-07-14
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+ingest() {  # start end
+  sed -e "s|PLAN_START: \".*\"|PLAN_START: \"$1\"|" \
+      -e "s|PLAN_END: \".*\"|PLAN_END: \"$2\"|" \
+      infra/k8s/ingest/ingest-jobs.yaml > /tmp/ingest.yaml
+  kubectl -n ingest delete job ingest-plan ingest-work --ignore-not-found
+  kubectl apply -f /tmp/ingest.yaml -l stage=plan
+  kubectl -n ingest wait --for=condition=complete job/ingest-plan \
+    --timeout=300s
+  kubectl apply -f /tmp/ingest.yaml -l stage=work
+  kubectl -n ingest wait --for=condition=complete job/ingest-work \
+    --timeout=4h
+}
+ingest 2025-07-01 2025-07-14
+
+kubectl -n storage exec statefulset/postgres -- \
+  psql -U postgres -d ops -c \
+  "select status, count(*), sum(bytes), sum(events)
+   from ingest_manifest group by status"
+\end{verbatim}
+\end{paracol}\par}
+Job \code{ingest-plan} ghi 84 giờ được lấy mẫu vào manifest. Job \code{ingest-work} chạy 16 pod song song; mỗi pod nhận một dòng, tải tệp, kiểm tra độ dài và gzip, ghi vào \code{gh-raw} kèm SHA-256. \emph{Kết quả cần thấy}: 84 tệp ở trạng thái \code{stored}, khoảng 6,2\,GB và 12.852.284 sự kiện.
+
+\subsection{Tinh chế và tổng hợp}
+{\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}
+\begin{paracol}{2}
+\footnotesize\bfseries Lệnh \texttt{make}
+\switchcolumn
+\footnotesize\bfseries Các lệnh tương đương
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make silver \
+  check-silver \
+  START=2025-07-01 \
+  END=2025-07-14
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+spark_app() {  # name [arguments]
+  kubectl -n spark delete sparkapplication $1 --ignore-not-found
+  kubectl -n spark wait --for=delete pod/$1-driver --timeout=180s
+  if [ -n "$2" ]; then
+    sed "s|^\( *\)arguments: .*|\1arguments: [$2]|" spark/apps/$1.yaml
+  else
+    cat spark/apps/$1.yaml
+  fi | kubectl apply -f -
+  kubectl -n spark wait sparkapplication/$1 --timeout=3h \
+    --for=jsonpath='{.status.applicationState.state}'=COMPLETED
+  kubectl -n spark logs $1-driver | grep '^BDSP_RESULT'
+}
+DAYS='"--start", "2025-07-01", "--end", "2025-07-14"'
+spark_app curate-silver "$DAYS, \"--batch-days\", \"2\""
+spark_app check-silver "$DAYS"
+\end{verbatim}
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make gold \
+  check-gold
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+spark_app build-gold
+spark_app check-gold
+\end{verbatim}
+\end{paracol}\par}
+Mỗi job là một \code{SparkApplication} với 3 executor. \code{curate-silver} xử lý theo lô 2 ngày, ghi 10 bảng Iceberg; \code{build-gold} dựng 15 bảng tổng hợp; hai job \code{check} đối soát số dòng, khoá và tổng giữa các lớp. Trong lúc chạy, xem trạng thái và log ở cửa sổ khác:
+{\scriptsize\setstretch{1}
+\begin{verbatim}
+kubectl -n spark get sparkapplication
+kubectl -n spark logs -f curate-silver-driver
+\end{verbatim}
+}
+\emph{Kết quả cần thấy}: kết quả của \code{check-silver} có \code{"ok": true}; \code{check-gold} đạt 28/28. Nếu một job chuyển sang \code{FAILED}, lệnh chờ không tự dừng: nhấn \texttt{Ctrl+C}, đọc log rồi chạy lại job đó.
+
+\subsection{Truy vấn và dashboard}
+\code{provision.py} tạo kết nối, 13 tập dữ liệu, 24 biểu đồ, 4 bộ lọc và 2 dashboard bằng REST API. Container cuối mở cả hai dashboard bằng trình duyệt không giao diện và lưu ảnh chụp vào \code{experiments/w9/}; \code{STRICT=0} chấp nhận biểu đồ rỗng vì 14 ngày chưa đủ cho bốn biểu đồ cần nhiều tuần. \emph{Kết quả cần thấy}: truy vấn trả về 12.852.284 và phép kiểm tra không báo lỗi.
+
+{\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}
+\begin{paracol}{2}
+\footnotesize\bfseries Lệnh \texttt{make}
+\switchcolumn
+\footnotesize\bfseries Các lệnh tương đương
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make serve
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+# Trino, một worker để còn bộ nhớ cho Superset
+docker pull trinodb/trino:484
+load trinodb/trino:484 $AGENTS
+kubectl apply -f infra/k8s/serving/trino.yaml
+kubectl -n serving scale deploy/trino-worker --replicas=1
+kubectl -n serving rollout status deploy/trino-coordinator --timeout=300s
+kubectl -n serving rollout status deploy/trino-worker --timeout=300s
+kubectl -n serving exec deploy/trino-coordinator -- trino \
+  --execute "select sum(events) from lake.gold.daily_activity"
+
+# Superset, dashboard và kiểm tra
+docker build -t bdsp/superset:0.1 images/superset
+load bdsp/superset:0.1 k3d-bdsp-agent-2
+kubectl apply -f infra/k8s/serving/superset.yaml
+kubectl -n serving rollout status deploy/superset --timeout=600s
+python3 superset/provision.py
+
+docker build -t bdsp/dashcheck:0.1 -f images/dashcheck/Dockerfile .
+docker run --rm --network host --memory 1500m -e STRICT=0 \
+  -v "$PWD:/work" bdsp/dashcheck:0.1
+\end{verbatim}
+\end{paracol}\par}
+
+\section{Chạy một lệnh và thời lượng tham khảo}
+\texttt{make demo} thực hiện liên tiếp các bước trên, dừng ở bước đầu tiên bị lỗi và ghi log vào \code{experiments/demo/<timestamp>/}. Thời lượng đo trên cluster tạo mới, image cơ sở đã có sẵn trong Docker:
+
+\begin{table}[H]
+\centering
+\caption{Thời lượng dựng hệ thống với 14 ngày dữ liệu}
+\small
+\begin{tabular}{lr@{\hskip 1.5cm}lr}
+\toprule
+\textbf{Bước} & \textbf{Giây} & \textbf{Bước} & \textbf{Giây}\\
+\midrule
+Tạo cluster & 20 & Kiểm tra silver & 64\\
+Giải phóng bộ nhớ & 1 & Tổng hợp gold & 189\\
+Lớp lưu trữ & 112 & Kiểm tra gold & 53\\
+Cài Spark & 226 & Truy vấn và dashboard & 320\\
+Thu nhận & 663 & & \\
+Tinh chế silver & 539 & \textbf{Tổng} & \textbf{2.187}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mở rộng ra toàn kỳ}
+Trên cluster đã dựng, tắt lớp phục vụ để nhường bộ nhớ cho Spark, tải đủ bốn tháng và chạy lại các job.
+{\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}
+\begin{paracol}{2}
+\footnotesize\bfseries Lệnh \texttt{make}
+\switchcolumn
+\footnotesize\bfseries Các lệnh tương đương
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make serving-down
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+kubectl -n serving scale deploy superset trino-worker trino-coordinator \
+  --replicas=0
+\end{verbatim}
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make ingest
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+ingest 2025-06-01 2025-06-30
+ingest 2025-07-01 2025-09-30
+\end{verbatim}
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make silver \
+  check-silver \
+  gold check-gold
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+ALL='"--start", "2025-06-01", "--end", "2025-09-30"'
+spark_app curate-silver "$ALL, \"--batch-days\", \"2\""
+spark_app check-silver "$ALL"
+spark_app build-gold
+spark_app check-gold
+\end{verbatim}
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make serve
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+kubectl -n serving scale deploy trino-coordinator trino-worker superset \
+  --replicas=1
+\end{verbatim}
+\end{paracol}\par}
+Dữ liệu được tải theo hai kế hoạch vì giờ lấy mẫu xoay vòng tính từ ngày đầu của mỗi kế hoạch; tệp đã có được bỏ qua. \emph{Kết quả cần thấy}: 732 tệp, 58,66\,GB; 112.335.655 sự kiện; 28/28 phép đối soát đạt. Thời gian tham khảo: tinh chế silver khoảng 85 phút, tổng hợp gold khoảng 20 phút; thời gian tải phụ thuộc đường truyền tới nguồn (552 tệp mất khoảng 146 phút).
+
+\section{Truy cập và vận hành}
+Dashboard ở \code{http://localhost:8088}, người dùng \code{admin}, mật khẩu là \code{SUPERSET_ADMIN_PASSWORD} trong \code{data/secrets/superset.env}. Các thao tác khác:
+{\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}
+\begin{paracol}{2}
+\footnotesize\bfseries Lệnh \texttt{make}
+\switchcolumn
+\footnotesize\bfseries Các lệnh tương đương
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\mbox{}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+# bộ truy vấn mẫu
+kubectl -n serving exec -i deploy/trino-coordinator -- trino \
+  < trino/queries.sql
+\end{verbatim}
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make history
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+# http://localhost:18080
+kubectl apply -f infra/k8s/observability/history-server.yaml
+kubectl -n spark scale deploy/spark-history --replicas=1
+\end{verbatim}
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make stop
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+# dừng cluster, giữ dữ liệu
+k3d cluster stop bdsp
+\end{verbatim}
+\switchcolumn*
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+make cluster
+\end{verbatim}
+\switchcolumn
+\scriptsize\setstretch{1}\mdseries
+\begin{verbatim}
+# khởi động lại
+k3d cluster start bdsp
+\end{verbatim}
+\end{paracol}\par}
+Manifest, catalog và metadata của kho đối tượng nằm trong volume của cluster. Lệnh \texttt{k3d cluster delete} làm mất chúng cùng các bảng, nên chỉ dùng khi muốn dựng lại từ đầu. Hai cổng Trino và Superset không mã hoá, Trino không xác thực; chúng chỉ dùng trên máy cục bộ.
+
+\section{Xử lý sự cố}
+\begin{table}[H]
+\centering
+\caption{Sự cố thường gặp}
+\small
+\begin{tabularx}{\textwidth}{L{5.4cm}Y}
+\toprule
+\textbf{Hiện tượng} & \textbf{Xử lý}\\
+\midrule
+Pod Spark ở trạng thái \code{Pending} hoặc bị dừng vì thiếu bộ nhớ & Đưa Trino, Superset về 0 bản sao trước bước xử lý lô; mỗi lần chỉ chạy một ứng dụng Spark\\
+Tải dữ liệu dừng giữa chừng & Gọi lại \code{ingest} với cùng khoảng ngày; tệp đã lưu được bỏ qua\\
+Một job Spark kết thúc với \code{FAILED} & Đọc log của pod driver rồi gọi lại \code{spark_app}; phân vùng được ghi đè, không nhân đôi\\
+\code{kubectl logs} báo lỗi chứng chỉ \code{x509} ngay sau khi khởi động lại & Chờ tối đa 5 phút để Kubernetes cập nhật địa chỉ node\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \chapter*{Tài liệu tham khảo}
 \addcontentsline{toc}{chapter}{Tài liệu tham khảo}

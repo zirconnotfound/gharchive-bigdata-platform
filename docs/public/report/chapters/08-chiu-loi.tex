@@ -68,7 +68,7 @@ Exchange   chia lại theo kho mã       (1,9 GiB, 19,9 triệu dòng)
   AQEShuffleRead, Sort, Window, Window, HashAggregate
 Exchange (một phân vùng), HashAggregate
 \end{verbatim}
-Ba phép trao đổi dữ liệu lớn tồn tại vì đếm duy nhất chính xác cần các dòng cùng khoá ở một nơi, còn hàm cửa sổ cần mọi tuần của một kho mã nằm cùng nhau.
+Kích thước ghi cạnh mỗi \code{Exchange} là dữ liệu chưa nén do Spark thống kê, nên lớn hơn lượng shuffle đọc đã nén ở bảng trên. Ba phép trao đổi dữ liệu lớn tồn tại vì đếm duy nhất chính xác cần các dòng cùng khoá ở một nơi, còn hàm cửa sổ cần mọi tuần của một kho mã nằm cùng nhau.
 
 \subsection{Độ lệch dữ liệu và AQE}
 \begin{itemize}

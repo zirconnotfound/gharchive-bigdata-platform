@@ -80,12 +80,13 @@
 \begin{frame}[plain]
   \centering
   {\small\bfseries ĐẠI HỌC BÁCH KHOA HÀ NỘI\\ TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}\\[4mm]
-  \includegraphics[height=17mm]{hust-soict.png}\\[3mm]
+  \includegraphics[height=15mm]{hust-soict.png}\\[3mm]
   {\color{hustred}\rule{0.9\paperwidth}{0.6mm}}\\[3mm]
   {\LARGE\bfseries Khai phá hệ sinh thái mã nguồn mở toàn cầu}\\[2mm]
   {\large Nền tảng xử lý dữ liệu lớn trên GH Archive}\\[3mm]
   {\color{hustyellow}\rule{0.9\paperwidth}{0.6mm}}\\[3mm]
-  {\small Học phần IT4931 -- Lưu trữ và xử lý dữ liệu lớn}\\[2mm]
+  {\small Học phần IT4931 -- Lưu trữ và xử lý dữ liệu lớn -- Mã lớp 175681}\\[2mm]
+  {\small Giảng viên hướng dẫn: PGS.TS.~Nguyễn Bình Minh}\\[2mm]
   {\small Sinh viên: Nguyễn Công Sơn -- 20230061}\\[2mm]
   {\scriptsize Hà Nội, tháng 12 năm 2026}
 \end{frame}
@@ -712,7 +713,7 @@
   \end{tabular}}
   \begin{itemize}\footnotesize
     \item Nền bằng 0 thì mẫu số là 1, nên $z$ bằng đúng số đếm: $z$ rất lớn nghĩa là \emph{trước đó chưa có gì}.
-    \item Tín hiệu từ sao: 3.722 cặp; từ người đóng góp: 1.031; cả hai: 144.
+    \item Chỉ từ sao: 3.722 cặp; chỉ từ người đóng góp: 1.031; cả hai: 144.
     \item Cần xem lại: kho môn học tăng người theo lịch học; 29,7\,\% cặp chỉ tăng sao mà không có người đóng góp.
   \end{itemize}
   \takeaway{Danh sách này là nơi để xem kỹ hơn, không phải kết luận rằng dự án đang phát triển.}
@@ -1058,13 +1059,13 @@ Sort, Window, HashAggregate
     \toprule
     \textbf{Vị trí trong plan} & \textbf{Quan sát} & \textbf{Ý nghĩa}\\
     \midrule
-    Quét bảng & 31 split, 24,54 triệu dòng, 365 MB & Bỏ qua phân vùng ngoài tháng 8\\
+    Quét bảng & 31 split, 24,54 triệu dòng, 365 MiB & Bỏ qua phân vùng ngoài tháng 8\\
     Lọc & Loại 34,5\,\% số dòng & Bỏ bot và sự kiện không tính đóng góp\\
-    Trao đổi theo khoá & 12,05 triệu dòng, 774 MB & Đếm người đóng góp phân biệt\\
+    Trao đổi theo khoá & 12,05 triệu dòng, 774 MiB & Đếm người đóng góp phân biệt\\
     Gộp và cắt & 6,16 triệu dòng, còn 100 & Xếp hạng theo kho mã\\
     \bottomrule
   \end{tabularx}}
-  \takeaway{Trên bảng silver khoảng 20 s; trên bảng gold khoảng 4 s với cùng số người đóng góp.}
+  \takeaway{Đo trên 2 worker: silver 7,77 s, gold 0,13 s, cho cùng 100 kho mã và số người đóng góp.}
 \end{frame}
 
 % ---------------------------------------------------------------- results: layers
