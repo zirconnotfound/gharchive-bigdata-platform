@@ -9,7 +9,7 @@ Bộ tải là một chương trình Python đóng gói thành một image (thư
 \end{itemize}
 
 \subsection{Kế hoạch lấy mẫu}
-Với $n$ là số thứ tự của ngày tính từ ngày đầu kế hoạch (bắt đầu từ 0), các giờ UTC được lấy trong ngày đó là $(n \bmod 4) + 4k$ với $k = 0, 1, \dots, 5$. Mỗi ngày vì vậy trải đều các múi giờ, và cứ bốn ngày thì đủ 24 giờ: ngày đầu lấy giờ 0, 4, 8, \dots, 20; ngày thứ hai lấy giờ 1, 5, 9, \dots, 21; ngày thứ năm lặp lại ngày đầu. Vòng xoay tính từ ngày đầu kế hoạch, nên dữ liệu được thu nhận theo hai kế hoạch, 06/2025 và 07--09/2025; gộp thành một kế hoạch sẽ chọn ra tập tệp khác. Kế hoạch là tất định: chạy lại cho đúng cùng danh sách địa chỉ.
+Với $n$ là số thứ tự của ngày tính từ ngày đầu kế hoạch (bắt đầu từ 0), các giờ UTC được lấy trong ngày đó là $(n \bmod 4) + 4k$ với $k = 0, 1, \dots, 5$. Mỗi ngày vì vậy trải đều các múi giờ, và cứ bốn ngày thì đủ 24 giờ: ngày đầu lấy giờ 0, 4, 8, \dots, 20; ngày thứ hai lấy giờ 1, 5, 9, \dots, 21; ngày thứ năm lặp lại ngày đầu. Vòng xoay tính từ ngày đầu kế hoạch, và dữ liệu được thu nhận theo hai kế hoạch nối tiếp, ranh giới ở ngày 01/07/2025; gộp thành một kế hoạch sẽ chọn ra tập tệp khác. Kế hoạch là tất định: chạy lại cho đúng cùng danh sách địa chỉ.
 
 \subsection{Hàng đợi công việc trên manifest}
 Bảng manifest vừa là sổ ghi kết quả vừa là hàng đợi. Khoá chính là giờ của tệp (\code{hour_utc}); các cột khác gồm địa chỉ nguồn, khoá đối tượng, trạng thái, số lần thử, pod đang giữ và thời hạn thuê, kích thước, mã SHA-256, số sự kiện, thời gian tải và lỗi gần nhất.
@@ -99,7 +99,7 @@ Pod bị dừng giữa chừng & Dòng còn ở \texttt{downloading}; được n
 \end{tabularx}
 \end{table}
 
-Đợt tải kết thúc thành công khi mọi dòng trong khoảng ngày yêu cầu ở trạng thái \texttt{stored} hoặc \texttt{missing} và có ít nhất một tệp đã lưu; ngược lại, chạy lại sẽ xử lý phần còn lại. Nguồn cho tốc độ 0,5--0,9\,MB/s mỗi kết nối nên việc tải được chạy song song. Lần tải 552 tệp của 07--09/2025 mất khoảng 146 phút, bị giới hạn bởi băng thông nguồn.
+Đợt tải kết thúc thành công khi mọi dòng trong khoảng ngày yêu cầu ở trạng thái \texttt{stored} hoặc \texttt{missing} và có ít nhất một tệp đã lưu; ngược lại, chạy lại sẽ xử lý phần còn lại. Nguồn cho tốc độ 0,5--0,9\,MB/s mỗi kết nối nên việc tải được chạy song song. Một đợt tải 552 tệp mất khoảng 146 phút, bị giới hạn bởi băng thông nguồn.
 
 \section{Khối lượng}
 \begin{table}[H]

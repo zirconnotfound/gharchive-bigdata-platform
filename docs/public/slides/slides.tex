@@ -261,7 +261,7 @@
     {\scriptsize \textbf{Tăng tốc} = thời gian với 1 executor chia cho thời gian với $n$ executor. Lý tưởng 3 lần,
     đạt 1,6--1,7: thêm executor không thêm CPU, đĩa vật lý.}
   \end{columns}
-  \takeaway{Tăng tốc dưới tuyến tính: executor chia sẻ một máy vật lý; tệp gzip không chia nhỏ được.}
+  \takeaway{Máy vật lý dùng chung, tệp gzip không chia được. Tập thử nghiệm: 85,3 triệu (76\,\% dữ liệu).}
 \end{frame}
 
 % ---------------------------------------------------------------- fault tolerance
@@ -284,7 +284,7 @@
     \item Tổng hợp tuần: không lỗi 142,6 s, xoá executor 150,3 s, dừng node 261,7 s.
   \end{itemize}
   \takeaway{Phát hiện lỗi có thể tốn hơn tính lại: mất pod được biết sau vài giây, dừng node chỉ được biết sau
-  120 s không có tín hiệu. Mỗi kịch bản đo một lượt.}
+  120 s không có tín hiệu. Mỗi kịch bản đo một lượt trên tập thử nghiệm.}
 \end{frame}
 
 % ---------------------------------------------------------------- storage layers
@@ -413,7 +413,7 @@
       \item \textbf{Phân mảnh:} 2.208 tệp; gộp lại còn 92 tệp mất 139,5 s
     \end{itemize}}
   \end{columns}
-  \takeaway{85,3 triệu sự kiện. Mặc định phân vùng theo ngày (hợp truy vấn theo thời gian); bucket khi chủ yếu tra
+  \takeaway{Tập thử nghiệm 85,3 triệu sự kiện. Mặc định phân vùng theo ngày (hợp truy vấn theo thời gian); bucket khi chủ yếu tra
   theo kho mã.}
 \end{frame}
 
@@ -750,7 +750,7 @@ Sort, Window, HashAggregate
       \item \textbf{Đếm xấp xỉ:} đổi độ chính xác lấy ít shuffle hơn
     \end{itemize}
   \end{columns}
-  \takeaway{Không biến thể nào nhanh hơn, đếm xấp xỉ còn đổi một phần kết quả: giữ cách đếm chính xác.}
+  \takeaway{Trên tập thử nghiệm, không biến thể nào nhanh hơn, đếm xấp xỉ còn đổi một phần kết quả: giữ cách đếm chính xác.}
 \end{frame}
 
 % ---------------------------------------------------------------- architecture: nodes and pods
@@ -1103,7 +1103,7 @@ Sort, Window, HashAggregate
       \item Khử trùng theo \code{event_id}: loại 15 dòng; 0 dòng hỏng
     \end{itemize}
   \end{columns}
-  \takeaway{Silver nhỏ hơn dữ liệu gốc đã nén \textbf{7,1 lần}. Silver chạy 64 + 21 phút, gold khoảng 20 phút;
+  \takeaway{Silver nhỏ hơn dữ liệu gốc đã nén \textbf{7,1 lần}. Silver chạy khoảng 85 phút, gold khoảng 20 phút;
   28/28 phép đối soát giữa các lớp đạt.}
 \end{frame}
 

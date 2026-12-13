@@ -7,7 +7,7 @@
   \item Mỗi cấu hình có ba lượt đo; báo cáo giá trị trung vị.
   \item Mỗi lượt ghi dấu vân tay kết quả (số dòng và hàm băm không phụ thuộc thứ tự); chỉ so sánh các cấu hình khi dấu vân tay trùng nhau.
   \item Bộ nhớ đệm trang của hệ điều hành không bị xoá.
-  \item Trừ mẫu một tuần và mốc trên 100 triệu sự kiện, các thí nghiệm chạy trên phần 07--09/2025 của dữ liệu (85.280.352 sự kiện).
+  \item \textbf{Tập thử nghiệm}: một tập con cố định gồm 85.280.352 sự kiện trích từ dữ liệu của kỳ (khoảng 76\,\% số sự kiện), dùng cho phân vùng, quy mô dữ liệu, tổng hợp tuần khi mở rộng ngang và Chương~\ref{ch:chiuloi}. So sánh định dạng và phân tích cú pháp khi mở rộng ngang dùng mẫu khoảng một tuần; toàn kỳ được đo thêm ở mục quy mô dữ liệu.
 \end{itemize}
 
 \section{Định dạng lưu trữ}
@@ -55,7 +55,7 @@ Nhận xét:
 \end{itemize}
 
 \section{Bố cục phân vùng}
-Bốn bố cục Iceberg chứa cùng 85.280.352 sự kiện của 07--09/2025: theo ngày; theo ngày và loại sự kiện; theo tháng và 16 bucket của \code{repo_id}; và bố cục theo ngày được ghi phân mảnh thành 24 phần.
+Bốn bố cục Iceberg chứa cùng tập thử nghiệm: theo ngày; theo ngày và loại sự kiện; theo tháng và 16 bucket của \code{repo_id}; và bố cục theo ngày được ghi phân mảnh thành 24 phần.
 
 \begin{table}[H]
 \centering
@@ -121,7 +121,7 @@ Mỗi executor có 1.200\,MiB heap và 1.100\,MiB bộ nhớ ngoài heap ở m�
   \item Truy vấn Trino tăng khoảng 6,2 lần khi lượng đọc tăng từ 46,70 lên 378,58\,MB.
 \end{itemize}
 
-Mốc trên 100 triệu sự kiện là toàn bộ dữ liệu: thêm tháng 06/2025, lấy mẫu cùng quy tắc (180 tệp, 14,10\,GB nén, 27.055.303 sự kiện). Khi đo, tháng 06 được tinh chế vào một namespace riêng và hai phần được đọc như một tập. Hai mốc trong Bảng~\ref{tab:moc112} được đo xen kẽ trong cùng phiên, nên chỉ so với nhau, không so với bảng trên.
+Mốc trên 100 triệu sự kiện là toàn bộ dữ liệu: tập thử nghiệm cộng phần còn lại của kỳ (180 tệp, 14,10\,GB nén, 27.055.303 sự kiện). Khi đo, phần còn lại được tinh chế vào một namespace riêng và hai phần được đọc như một tập. Hai mốc trong Bảng~\ref{tab:moc112} được đo xen kẽ trong cùng phiên, nên chỉ so với nhau, không so với bảng trên.
 
 \begin{table}[H]
 \centering
@@ -143,7 +143,7 @@ Dữ liệu tăng 1,32 lần; lượng shuffle đọc của tổng hợp tuần 
 Ở hai trong ba lượt phân tích cú pháp trên 85,3 triệu sự kiện, Spark phải thay executor do vượt giới hạn bộ nhớ của container; cả hai lượt vẫn hoàn thành và cho kết quả trùng với lượt không bị ảnh hưởng. Chuỗi này lưu đệm dữ liệu trung gian ở bộ nhớ và đĩa (\code{MEMORY_AND_DISK}), còn chuỗi mở rộng ngang dưới đây chỉ dùng đĩa (\code{DISK_ONLY}).
 
 \section{Mở rộng ngang}
-Số executor thay đổi từ 1 đến 3. Phân tích cú pháp chạy trên 48 tệp của 07--14/07 (7.382.525 sự kiện); tổng hợp tuần chạy trên 85.280.352 sự kiện của 07--09/2025.
+Số executor thay đổi từ 1 đến 3. Phân tích cú pháp chạy trên 48 tệp của 07--14/07 (7.382.525 sự kiện); tổng hợp tuần chạy trên tập thử nghiệm.
 
 \begin{table}[H]
 \centering
